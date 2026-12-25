@@ -1,0 +1,37 @@
+# KOSH for Windows x64. SPDX-License-Identifier: GPL-3.0-only
+& {
+    $ErrorActionPreference = 'Stop'
+    if ($env:OS -ne 'Windows_NT') { throw 'Use install.sh on Linux.' }
+    $revision = 'b8a99bb34b96c463f51046df29ec2dacab9e80ee'
+    $expected = '55b778fa0c1d44829b47e44ff83761b02db7c067f393a5039a000efa6b3a0f41'
+    $app = Join-Path $env:LOCALAPPDATA 'KOSH\kosh'
+    $launcher = Join-Path $app 'scripts\windows.ps1'
+    $options = @()
+    $tmp = Join-Path ([IO.Path]::GetTempPath()) ('kosh-' + [guid]::NewGuid().ToString('N'))
+    $oldProtocol = [Net.ServicePointManager]::SecurityProtocol
+    try {
+        if ((Test-Path -LiteralPath (Join-Path $app '.kosh-native')) -and
+            (Test-Path -LiteralPath (Join-Path $app 'node_modules\zod\package.json')) -and
+            (Test-Path -LiteralPath (Join-Path $env:LOCALAPPDATA 'KOSH\ai-workspace\default-project'))) {
+            Write-Host 'KOSH is installed. Connecting...'
+            $options = @('-Connect')
+        } else {
+            $null = New-Item -ItemType Directory -Path $tmp
+            $archive = Join-Path $tmp 'source.zip'
+            $ProgressPreference = 'SilentlyContinue'
+            [Net.ServicePointManager]::SecurityProtocol = $oldProtocol -bor [Net.SecurityProtocolType]::Tls12
+            Write-Host 'Downloading KOSH from GitHub...'
+            Invoke-WebRequest -UseBasicParsing -Uri "https://codeload.github.com/esiteq/kosh/zip/$revision" -OutFile $archive
+            if ((Get-FileHash -LiteralPath $archive -Algorithm SHA256).Hash -ne $expected) {
+                throw 'KOSH archive checksum mismatch. Installation stopped.'
+            }
+            Expand-Archive -LiteralPath $archive -DestinationPath $tmp -Force
+            $launcher = Join-Path $tmp "kosh-$revision/scripts/windows.ps1"
+        }
+        & powershell.exe -NoLogo -NoProfile -ExecutionPolicy RemoteSigned -File $launcher @options
+        if ($LASTEXITCODE -ne 0) { throw "KOSH stopped with code $LASTEXITCODE" }
+    } finally {
+        [Net.ServicePointManager]::SecurityProtocol = $oldProtocol
+        if (Test-Path -LiteralPath $tmp) { Remove-Item -LiteralPath $tmp -Recurse -Force }
+    }
+}
