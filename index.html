@@ -60,13 +60,22 @@ function selectLanguage(lang) {
   for (const section of document.querySelectorAll('section')) section.hidden = section.lang !== lang
   for (const button of picker.children) button.setAttribute('aria-pressed', String(button.lang === lang))
 }
-let initial = 'en'
-try { if (localStorage.getItem('kosh.pages.lang') === 'uk') initial = 'uk' } catch {}
-selectLanguage(initial)
+function syncLanguage() {
+  const hash = location.hash.toLowerCase()
+  let lang = 'en'
+  if (hash === '#ua' || hash === '#uk') lang = 'uk'
+  else if (hash !== '#en') {
+    try { if (localStorage.getItem('kosh.pages.lang') === 'uk') lang = 'uk' } catch {}
+  }
+  selectLanguage(lang)
+}
+window.addEventListener('hashchange', syncLanguage)
+syncLanguage()
 for (const button of picker.children) {
   button.onclick = () => {
-    selectLanguage(button.lang)
     try { localStorage.setItem('kosh.pages.lang', button.lang) } catch {}
+    location.hash = button.lang === 'uk' ? 'ua' : 'en'
+    syncLanguage()
   }
 }
 picker.hidden = false
