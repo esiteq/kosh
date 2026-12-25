@@ -1,0 +1,5 @@
+abi <abi/4.0>,
+include <tunables/global>
+profile kosh-codex /opt/kosh/bin/codex flags=(unconfined) {
+  userns,
+}

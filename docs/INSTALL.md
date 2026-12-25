@@ -1,0 +1,83 @@
+# Get KOSH running
+
+[Українська](INSTALL.uk.md) · [About KOSH](../README.md) · [User guide](USAGE.md)
+
+Choose one route. On Windows, section 1 covers both a local PC and a remote server.
+
+Allow several GB of free space and an internet connection. Use a regular Ubuntu 24.04 x64 account with sudo access. Setup installs dependencies, Node.js, Codex CLI and the local Qwen search model, checks the build, creates KOSH Demo and starts the dashboard. You sign in to ChatGPT yourself.
+
+## 1. From Windows
+
+1. Extract the entire ZIP, open the `kosh` folder and double-click **install.cmd**.
+2. Press Enter for English or choose **2** for Ukrainian.
+3. Choose where KOSH should run.
+   - **1 — this PC.** KOSH runs inside Ubuntu on WSL2. If prompted, restart Windows, open Ubuntu 24.04, create a Linux user and run `install.cmd` again.
+   - **2 — server.** Enter an SSH address such as `alex@example.org`. Press Enter for the default port or type your own. Windows needs OpenSSH Client. Setup copies the files and opens a tunnel to the dashboard.
+4. Enter your password when prompted. Ubuntu hides the characters as you type. Wait for the private link and skip to step 3.
+
+**Next time**, open **connect.cmd** and choose the same destination. Keep the window open while working. Press Enter to disconnect.
+
+## 2. From a terminal to Ubuntu
+
+**Already connected to Ubuntu over SSH?** Run this as a regular user with sudo access
+
+```bash
+wget -qO- https://esiteq.github.io/kosh/install.sh | bash
+```
+
+This downloads `main` into `~/kosh-stack/kosh` and starts setup. Existing folders are preserved. Run this only if you trust the repository. For dashboard access, open another terminal on your PC and run `ssh -N -L 8787:127.0.0.1:8787 USER@HOST`. Continue at step 3.
+
+If the files are already on your server, run `bash install.sh` in the folder containing it. For remote access, connect with the SSH forwarding option below.
+
+Otherwise open a terminal in the folder containing the archive on your computer. Replace `USER@HOST` with your SSH username and server address.
+
+```bash
+scp kosh-0.1.0-auto.tar.gz USER@HOST:kosh.tar.gz
+ssh -L 8787:127.0.0.1:8787 USER@HOST
+```
+
+On the server, run
+
+```bash
+mkdir -p ~/kosh-stack && cd ~/kosh-stack && test ! -e kosh && tar -xzf ~/kosh.tar.gz && cd kosh && bash install.sh
+```
+
+Keep SSH open. To reconnect, repeat just the `ssh -L …` command and run `kosh dashboard`.
+
+## 3. Open the dashboard
+
+Copy the entire terminal link into your browser. The part after `#` is a secret key. Keep the link private and port 8787 off the public internet. If your shell cannot find `kosh` yet, run `source ~/.local/share/kosh/path.sh`.
+
+## 4. Sign in to Codex
+
+- **Dashboard** — open **About → AI providers → Sign in with ChatGPT**. Enter the one-time code on the official OpenAI page within 15 minutes. Wait for the dashboard to show “Signed in”.
+- **SSH** — run `/opt/kosh/bin/codex login --device-auth` as the service user and follow the prompts. Skip this if you already signed in during setup.
+
+Use only a code you requested yourself on your own server. If you close the tab, cancel the pending attempt and start again. Pending sign-in blocks task launches. Running tasks block account changes. All projects and dashboard administrators share a Codex session. [Access and security](../SECURITY.md).
+
+## 5. Check and run the first task
+
+```bash
+/opt/kosh/bin/codex login status
+kosh doctor
+kosh status
+```
+
+Confirm you are signed in and see `Sandbox OK`. If isolation checks fail, inspect permissions and AppArmor. Agents need Codex quota telemetry. You can create projects and use local search without signing in.
+
+**The next command uses quota.** New tasks default to 90% of the five-hour quota and 90% of the weekly quota. Changes to settings apply only to future tasks. For a smaller budget, adjust the limits before creating a new project and run that project’s task instead of the demo.
+
+```bash
+kosh run
+kosh report SOH-0001
+```
+
+Use `kosh watch` in another terminal. Inspect the log and changes in the dashboard before approving them. After a successful review KOSH creates a local commit on the task branch. Publishing and deployment remain separate actions.
+
+Use `kosh --project=my-app status` with your actual project slug to select another project. The default comes from `../ai-workspace/default-project`. A sibling Shelter of Hope repository keeps the legacy game setup. Its Chromium suite and the Android SDK are separate. Android requires JDK 17, SDK 35, Gradle 8.9 and cached dependencies.
+
+## Troubleshooting
+
+- If WSL is missing, run `wsl --install -d Ubuntu-24.04` in an administrator PowerShell. If Ubuntu reports missing systemd, set `systemd=true` under `[boot]` in `/etc/wsl.conf`. Save your work in all distributions, run `wsl --shutdown` from Windows and retry.
+- To save space, run `bash install.sh --no-model`. Keyword search still works. For setup without sudo on a prepared Linux system with Node.js 24.12+ in the 24.x series and npm, use `--local`. Start the dashboard manually with `kosh serve`.
+- To update, wait for tasks to finish, back up your projects and `~/kosh-stack/ai-workspace`, run `systemctl --user stop orchestra-dashboard`, update the source and rerun `bash install.sh`. Read logs with `journalctl --user -u orchestra-dashboard -n 50`.

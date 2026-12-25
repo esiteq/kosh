@@ -1,0 +1,587 @@
+<!doctype html>
+<html lang="{{lang}}">
+  <meta charset="utf-8" /><meta
+    name="viewport"
+    content="width=device-width,initial-scale=1"
+  /><title>{{index.kosh_overview}}</title
+  ><link rel="stylesheet" href="/app.css" />
+  <link rel="icon" href="/kosh.png?v=front" type="image/png" />
+  <header>
+    <img
+      class="conductor"
+      src="/conductor.png"
+      width="216"
+      height="72"
+      alt=""
+    />
+    <div class="brand">{{index.kosh}}</div>
+    <select id="language" title="{{language}}" aria-label="{{language}}">
+      <option lang="en" value="en">English</option>
+      <option lang="uk" value="uk">Українська</option>
+    </select>
+    <span id="sync">{{index.connecting}}</span>
+  </header>
+  <div id="layout">
+    <nav id="nav" aria-label="{{index.project_sections}}">
+      <button data-page="past" title="{{work.home}}" aria-label="{{work.home}}">
+        <svg
+          width="21"
+          height="21"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="1.8"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+          aria-hidden="true"
+        >
+          <path d="M3 10 12 3 21 10V21H15V14H9V21H3Z" /></svg
+        ><i class="cat conductor" aria-hidden="true"></i
+        ><span>{{work.home}}<b class="cat-name">{{index.kosh}}</b></span></button
+      ><button
+        data-page="work"
+        title="{{work.development}}"
+        aria-label="{{work.development}}"
+      >
+        <svg
+          width="21"
+          height="21"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="1.8"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+          aria-hidden="true"
+        >
+          <path d="M7 6 1 12 7 18M17 6 23 12 17 18M14 3 10 21" /></svg
+        ><i class="cat developer" aria-hidden="true"></i
+        ><span>{{work.development}}<b class="cat-name">Sonya</b></span></button
+      ><button data-page="references" title="{{work.design}}" aria-label="{{work.design}}">
+        <svg
+          width="21"
+          height="21"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="1.8"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+          aria-hidden="true"
+        >
+          <path
+            d="M3 3H21V21H3ZM3 17 10 10 15 15 18 12 21 15M16 7h1v1h-1Z"
+          /></svg
+        ><i class="cat design" aria-hidden="true"></i
+        ><span>{{work.design}}<b class="cat-name">Alice</b></span></button
+      ><button data-page="testing" title="{{work.testing}}" aria-label="{{work.testing}}">
+        <svg
+          width="21"
+          height="21"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="1.8"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+          aria-hidden="true"
+        >
+          <path
+            d="M9 3H15M10 3V10L4 20Q4 21 5 21H19Q20 21 20 20L14 10V3M8 14H16"
+          /></svg
+        ><i class="cat reviewer" aria-hidden="true"></i
+        ><span>{{work.testing}}<b class="cat-name">Simba</b></span>
+      </button>
+      <button data-page="about" title="{{work.about}}" aria-label="{{work.about}}">
+        <svg
+          width="21"
+          height="21"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="1.8"
+          stroke-linecap="round"
+          aria-hidden="true"
+        >
+          <circle cx="12" cy="12" r="9" />
+          <path d="M12 11v5m0-9v.4" /></svg
+        ><i class="cat notary" aria-hidden="true"></i
+        ><span>{{work.about}}<b class="cat-name">Vasyl</b></span>
+      </button>
+    </nav>
+    <main>
+      <div class="buttons" id="project-bar">
+        <select id="project-choice" aria-label="{{index.project}}" disabled></select>
+        <button class="ghost" id="project-edit" disabled>{{work.project_description}}</button>
+        <button class="ghost" id="chat-open">{{index.chat_with_kosh}}</button>
+        <button id="project-new">{{index.new_project}}</button>
+      </div>
+      <p id="project-path"></p>
+      <details id="sync">
+        <summary id="sync-state"></summary>
+        <pre id="sync-files"></pre>
+      </details>
+      <dialog id="chat-window" aria-labelledby="chat-title">
+        <div class="split">
+          <h2 id="chat-title">{{index.chat_with_kosh}}</h2>
+          <button class="ghost" id="chat-close">{{index.close}}</button>
+        </div>
+        <div id="chat-messages" role="log" aria-live="polite"></div>
+        <form id="chat-form">
+          <textarea
+            id="chat-input"
+            rows="3"
+            maxlength="21000"
+            aria-label="{{index.message}}"
+            placeholder="{{index.create_a_project_called_my_android}}"
+            required
+          ></textarea>
+          <div class="buttons">
+            <button id="chat-send">{{index.send}}</button
+            ><button type="button" class="ghost" id="chat-reset">
+              {{index.start_over}}
+            </button>
+            <button type="button" id="chat-confirm" hidden>
+              {{work.create_project}}
+            </button>
+          </div>
+        </form>
+      </dialog>
+      <dialog id="project-dialog" aria-labelledby="project-title">
+        <form id="project-form">
+          <div class="split">
+            <h2 id="project-title">{{work.new_project}}</h2>
+            <button type="button" class="ghost" id="project-close">
+              {{index.close}}
+            </button>
+          </div>
+          <label
+            >{{index.project_name}}<input
+              id="project-name"
+              required
+              maxlength="100"
+              placeholder="{{index.for_example_cat_shelter}}"
+          /></label>
+          <label
+            >{{index.description_initial_task}}<textarea
+              id="project-description"
+              required
+              maxlength="20000"
+              rows="9"
+              placeholder="{{index.what_are_we_building_for_whom}}"
+            ></textarea>
+          </label>
+          <div id="create-options">
+            <label
+              >{{index.project_folder_name}}<input
+                id="project-slug"
+                placeholder="{{index.automatic}}"
+                maxlength="63"
+                pattern="[a-z0-9][a-z0-9\-]{0,62}"
+            /></label>
+            <label
+              >{{index.template}}<select id="project-template">
+                <option value="auto">{{index.automatic}}</option>
+                <option value="node">Node.js</option>
+                <option value="android">Android · Kotlin</option>
+              </select></label
+            >
+          </div>
+          <small id="project-note"></small>
+          <p id="project-error" role="alert" class="bad"></p>
+          <button id="project-save">{{work.create_project}}</button>
+        </form>
+      </dialog>
+      <div class="split">
+        <h1 id="page-title">{{work.home}}</h1>
+        <button id="new-task">{{index.new_task}}</button>
+      </div>
+      <dialog id="extra-dialog" aria-labelledby="extra-title">
+        <h2 id="extra-title">{{index.additional_budget}}</h2>
+        <p id="extra-info"></p>
+        <form id="extra-form">
+          <div id="extra-fields"></div>
+          <p>
+            {{index.percentage_points_apply_only_to_this}}
+          </p>
+          <div class="buttons">
+            <button type="button" class="ghost" id="extra-close">{{index.back}}</button>
+            <button type="submit" id="extra-submit">{{index.add_and_resume}}</button>
+          </div>
+        </form>
+      </dialog>
+      <dialog id="rollback-dialog" aria-labelledby="rollback-title">
+        <h2 id="rollback-title">{{index.roll_back_task}}</h2>
+        <p id="rollback-info"></p>
+        <pre id="rollback-files"></pre>
+        <p class="bad" role="alert" id="rollback-error"></p>
+        <div class="buttons">
+          <button id="rollback-close" class="ghost" autofocus>{{index.close}}</button
+          ><button id="rollback-confirm">{{index.confirm_rollback}}</button>
+        </div>
+      </dialog>
+      <dialog id="composer">
+        <div class="split">
+          <h2>{{index.new_task_alt}}</h2>
+          <button class="ghost" id="close">{{index.close}}</button>
+        </div>
+        <p id="task-project"></p>
+        <textarea
+          id="request"
+          maxlength="20000"
+          rows="7"
+          placeholder="{{index.what_should_be_done_and_how}}"
+          aria-label="{{index.task_description}}"
+        ></textarea>
+        <p id="caps"></p>
+        <p id="form-error" class="bad" role="alert"></p>
+        <button id="create">{{index.create_task}}</button>
+      </dialog>
+      <dialog id="report-dialog">
+        <div class="split">
+          <h2 id="report-name"></h2>
+          <button class="ghost" id="report-close">{{index.close}}</button>
+        </div>
+        <img id="report-image" alt="{{index.image_from_history}}" hidden />
+        <pre id="report-text"></pre>
+      </dialog>
+      <p id="error" hidden></p>
+      <div id="body" hidden>
+        <section id="about" class="page" hidden>
+          <article>
+            <div class="split">
+              <h2>{{index.kosh_koshyts}}</h2>
+              <strong id="about-version"></strong>
+            </div>
+            <p>
+              {{index.kosh_coordinates_ai_agents_from_the}}
+            </p>
+            <h3>{{index.the_name}}</h3>
+            <p>
+              {{index.oleksii_bugrov_named_the_system_after}}
+            </p>
+          </article>
+          <h2>{{auth.title}}</h2>
+          <article id="providers">
+            <div class="split"><strong>OpenAI Codex</strong><span id="codex-state" role="status">…</span></div>
+            <p>{{auth.shared}}</p>
+            <div class="buttons">
+              <button id="codex-login" hidden>{{auth.login}}</button>
+              <button id="codex-logout" class="secondary" hidden>{{auth.logout}}</button>
+              <button id="codex-cancel" class="secondary" hidden>{{auth.cancel}}</button>
+              <button id="codex-refresh" class="secondary">{{auth.refresh}}</button>
+            </div>
+            <div id="codex-device" hidden>
+              <p>{{auth.instructions}}</p>
+              <a href="https://auth.openai.com/codex/device" target="_blank" rel="noopener noreferrer">auth.openai.com/codex/device ↗</a>
+              <strong id="codex-code"></strong>
+            </div>
+            <p id="codex-event" role="status"></p>
+            <div class="split"><strong>Qwen3 · {{auth.local}}</strong><span id="qwen-state">…</span></div>
+            <div class="split"><strong>Claude Code</strong><span>{{auth.planned}}</span></div>
+            <div class="split"><strong>Gemini CLI</strong><span>{{auth.planned}}</span></div>
+          </article>
+          <h2>{{index.connected_agents}}</h2>
+          <p id="about-cli"></p>
+          <div id="about-agents"></div>
+          <article>
+            <i class="cat notary" aria-hidden="true"></i>
+            <h3>{{index.vasyl_librarian}}</h3>
+            <p id="library-info"></p>
+            <label class="notary-option"
+              ><input
+                class="notary-toggle"
+                type="checkbox"
+                role="switch"
+                disabled
+              />
+              {{index.vasyl_librarian_for_all_projects}}</label
+            >
+            <p class="notary-response" role="status"></p>
+            <p>
+              {{index.disabling_stops_local_search_and_indexing}}
+            </p>
+            <p>
+              {{index.finds_code_and_documentation_for_the}}
+            </p>
+          </article>
+          <p class="bad" role="alert" id="about-error"></p>
+          <h2>{{index.server_resources}}</h2>
+          <article id="resources">
+            <p id="resource-summary">{{index.collecting_metrics}}</p>
+            <p id="resource-period"></p>
+            <div
+              class="resource-scroll"
+              tabindex="0"
+              aria-label="{{index.cpu_and_memory_usage}}"
+            >
+              <table>
+                <thead>
+                  <tr>
+                    <th>{{index.component}}</th>
+                    <th>{{index.processes}}</th>
+                    <th>CPU</th>
+                    <th>{{index.avg_cpu}}</th>
+                    <th>{{index.peak_cpu}}</th>
+                    <th>RAM</th>
+                    <th>{{index.avg_ram}}</th>
+                    <th>{{index.peak_ram}}</th>
+                  </tr>
+                </thead>
+                <tbody id="usage-rows"></tbody>
+              </table>
+            </div>
+            <p>
+              {{index.for_a_component_100_cpu_means}}
+            </p>
+            <h3>{{index.disk_usage}}</h3>
+            <p>{{index.kosh_and_selected_project_data_sizes}}</p>
+            <div id="disk-list"></div>
+          </article>
+          <article>
+            <i class="cat design" aria-hidden="true"></i>
+            <h3>{{index.alice_designer}}</h3>
+            <p>
+              {{index.this_calico_cat_represents_the_gallery}}
+            </p>
+          </article>
+          <h2>{{index.development_history}}</h2>
+          <article>
+            <h3>{{index.23_december_2026_from_game_to}}</h3>
+            <p>
+              {{index.kosh_started_as_a_way_to}}
+            </p>
+            <h3>{{index.24_december_2026_mobile_control}}</h3>
+            <p>
+              {{index.the_dashboard_gained_separate_code_design}}
+            </p>
+          </article>
+          <details>
+            <summary>{{index.kosh_changelog}}</summary>
+            <ul id="about-changes"></ul>
+          </details>
+        </section>
+        <section id="work" class="page" hidden>
+          <article id="library">
+            <h2>{{index.search_project}}</h2>
+            <form id="library-form">
+              <input
+                aria-label="{{index.local_search}}"
+                placeholder="{{index.for_example_how_tiles_fall}}"
+                id="library-query"
+                required
+                maxlength="500"
+              />
+              <button>{{index.search}}</button>
+            </form>
+            <p id="library-status" role="status">
+              {{index.librarian_local_search_without_calling_codex}}
+            </p>
+            <p>
+              {{index.rate_the_result_to_train_the}}
+            </p>
+            <div id="library-results"></div>
+          </article>
+          <div class="split">
+            <h2>{{index.task}}</h2>
+            <select id="choice" aria-label="{{index.select_task}}"></select>
+          </div>
+          <article id="active-task"></article>
+          <p class="bad" id="action-error" role="alert"></p>
+          <div id="actions" class="buttons"></div>
+          <article id="code-status"></article>
+          <div id="roles"></div>
+          <article>
+            <div class="split">
+              <h2 id="log-title">{{work.event_log}}</h2>
+              <button class="ghost" id="log-order">{{work.from_start}}</button>
+              <button class="ghost" id="all-events">{{index.all_events}}</button>
+            </div>
+            <p id="log-note"></p>
+            <div id="events"></div>
+          </article>
+          <details id="git">
+            <summary>{{index.git_history_all_branches}}</summary>
+            <div class="split">
+              <input
+                id="git-search"
+                placeholder="{{index.search_by_message_hash_or_author}}"
+                aria-label="{{index.search_commits}}"
+              /><button class="ghost" id="order">{{work.oldest_first}}</button>
+            </div>
+            <p id="git-count"></p>
+            <article id="commits"></article>
+          </details>
+        </section>
+        <section id="references" class="page" hidden>
+          <article>
+            <div class="split">
+              <h2>{{index.image_files}}</h2>
+              <button
+                class="ghost"
+                id="show-art-log"
+                aria-expanded="false"
+                aria-controls="art-history"
+              >
+                {{index.image_history}}
+              </button>
+            </div>
+            <div id="art-history" hidden>
+              <p>{{index.all_local_git_branches_including_drafts}}</p>
+              <div id="art-log"></div>
+            </div>
+            <p id="ref-base"></p>
+            <button hidden id="ref-head">{{index.approve_new_project_commits}}</button>
+            <input
+              id="ref-search"
+              placeholder="{{index.find_a_file_board_apricot}}"
+              aria-label="{{index.search_references}}"
+            />
+            <div class="split">
+              <span id="gallery-count"></span
+              ><select id="category" aria-label="{{index.file_type}}">
+                <option value="image">{{index.images}}</option>
+                <option value="all">{{index.all_references_and_code}}</option>
+              </select>
+            </div>
+            <div id="gallery"></div>
+            <div class="split">
+              <button class="ghost" id="prev-art">{{index.back_alt}}</button
+              ><button class="ghost" id="next-art">{{index.next}}</button>
+            </div>
+            <h2 id="preview-title">{{index.preview_and_versions}}</h2>
+            <select id="ref-path" aria-label="{{index.file}}"></select>
+            <select id="ref-versions" aria-label="{{index.version}}"></select>
+            <p id="ref-info"></p>
+            <img id="ref-image" hidden alt="{{index.preview_version}}" />
+            <pre id="ref-text"></pre>
+            <div id="art-actions" hidden>
+              <div class="buttons">
+                <button id="choose-art">{{index.replace_file}}</button
+                ><input type="file" id="art-upload" hidden /><button
+                  class="ghost"
+                  id="art-task"
+                >
+                  {{index.change_request}}
+                </button>
+              </div>
+              <div id="art-proposal" hidden>
+                <h2>{{index.new_version}}</h2>
+                <img id="new-art" alt="{{index.new_version}}" />
+                <p id="art-info"></p>
+                <div class="buttons">
+                  <button id="save-art">{{index.save_draft}}</button
+                  ><button class="ghost" id="discard-art">{{index.reject}}</button>
+                </div>
+              </div>
+              <p role="status" id="art-error"></p>
+            </div>
+          </article>
+        </section>
+        <section id="testing" class="page" hidden>
+          <div class="split">
+            <h2>{{index.check_results}}</h2>
+            <select
+              id="test-choice"
+              aria-label="{{index.task_to_test}}"
+            ></select>
+          </div>
+          <div id="test-results"></div>
+        </section>
+        <section id="past" class="page">
+          <h2>{{index.project_tasks}}</h2>
+
+          <div class="line">
+            <span>{{index.kyiv_time_approximate}}</span>
+            <input
+              placeholder="{{index.search_by_title_or_id}}"
+              id="search"
+              aria-label="{{index.search_tasks}}"
+            />
+          </div>
+          <p id="row-message" role="status"></p>
+          <div id="task-grid"></div>
+          <h2>{{index.statistics_and_reports}}</h2>
+          <article id="totals" class="metrics"></article>
+          <div id="tasks"></div>
+          <details id="component-settings">
+            <summary>{{index.kosh_settings}}</summary>
+            <article>
+              <label class="notary-option"
+                ><input
+                  class="notary-toggle"
+                  type="checkbox"
+                  role="switch"
+                  disabled
+                />
+                {{index.vasyl_librarian_for_all_projects}}</label
+              >
+              <p class="notary-response" role="status"></p>
+              <p>
+                {{index.disabling_stops_local_search_and_indexing}}
+              </p>
+            </article>
+          </details>
+          <details id="stats">
+            <summary>{{index.token_usage_and_limits}}</summary>
+            <section id="limits" class="grid"></section>
+            <p id="quota"></p>
+            <article class="budget">
+              <h2>{{index.new_task_budget}}</h2>
+              <div class="limits-form">
+                <label
+                  >{{index.per_5_hours}}
+                  <input
+                    id="five"
+                    type="number"
+                    min="0"
+                    max="100"
+                    step="1"
+                    required
+                /></label>
+                <label
+                  >{{index.per_week}}
+                  <input
+                    id="week"
+                    type="number"
+                    min="0"
+                    max="100"
+                    step="1"
+                    required
+                /></label>
+                <button id="save" type="button">{{index.save}}</button>
+                <span id="saved" role="status"></span>
+              </div>
+              <p>
+                {{index.0_disables_the_limit_90_allows}}
+              </p>
+              <p>
+                {{index.account_usage_is_checked_every_15}}
+              </p>
+            </article>
+            <div class="line">
+              <h2>{{index.codex_tokens}}</h2>
+              <select id="range">
+                <option value="today">{{index.today}}</option>
+                <option value="five">{{index.last_5_hours}}</option>
+                <option value="week">{{index.last_7_days}}</option>
+                <option value="all">{{index.all_time}}</option>
+              </select>
+            </div>
+            <article>
+              <div id="counts" class="metrics"></div>
+              <div id="chart"></div>
+              <p id="note"></p>
+              <details>
+                <summary>{{index.daily_breakdown}}</summary>
+                <div id="days"></div>
+              </details>
+            </article>
+          </details>
+        </section>
+      </div>
+    </main>
+  </div>
+  <script src="/app.js"></script>
+  <script src="/work.js"></script>
+</html>

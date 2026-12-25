@@ -1,0 +1,12 @@
+[Unit]
+Description=Кошиць · локальна панель
+[Service]
+Type=simple
+WorkingDirectory=%h/projects/ai-orchestra
+Environment=PATH=%h/.nvm/versions/node/v24.24.0/bin:/usr/local/bin:/usr/bin:/bin
+ExecStart=%h/.nvm/versions/node/v24.24.0/bin/node src/index.ts serve
+Restart=on-failure
+UMask=0077
+NoNewPrivileges=yes
+[Install]
+WantedBy=default.target
