@@ -34,15 +34,15 @@
 
 ## Швидкий старт
 
-**Уже на сервері Ubuntu через SSH?** Виконайте від звичайного користувача з правами sudo
+**Уже на сервері Linux через SSH?** Виконайте від звичайного користувача з правами sudo
 
 ```bash
 wget -qO- https://esiteq.github.io/kosh/install.sh | bash -s -- --lang=uk
 ```
 
-**Windows.** Розпакуйте ZIP, відкрийте папку `kosh` і двічі клацніть `install.cmd`. Виберіть мову, а потім місце встановлення — на цьому ПК через WSL2 або на сервері через SSH.
+**Windows x64.** [Завантажте ZIP](https://github.com/esiteq/kosh/archive/refs/heads/main.zip), розпакуйте його й відкрийте `install.cmd`. Виберіть мову та натисніть Enter для запуску без WSL (експериментально). Також доступні WSL2 і віддалений Linux через SSH.
 
-**Ubuntu 24.04 x64.** У папці KOSH виконайте `bash install.sh --lang=uk` від звичайного користувача з правами sudo. Для англійської просто виконайте `bash install.sh`.
+**Linux x64 / ARM64.** У папці KOSH виконайте `bash install.sh --lang=uk` від звичайного користувача з правами sudo. Для англійської просто виконайте `bash install.sh`.
 
 Відкрийте приватне посилання з термінала. Наступного разу на Windows запустіть `connect.cmd`.
 

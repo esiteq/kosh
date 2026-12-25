@@ -1,5 +1,6 @@
 # KOSH changelog
 
+- Native Windows x64 setup (experimental), Linux package manager and architecture detection.
 - Public installation via GitHub Pages from the gh-pages branch.
 - Added streamed installation via wget with existing directory protection.
 - 2026-12-25 · Automated Ubuntu setup, Windows WSL2 or SSH selection and reconnect via connect.cmd.

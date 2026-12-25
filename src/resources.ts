@@ -8,7 +8,9 @@ import {
   existsSync,
 } from 'node:fs'
 import { join } from 'node:path'
-import { cpus, totalmem } from 'node:os'
+import { windows, tools } from './platform.ts'
+import { lstat, readdir } from 'node:fs/promises'
+import { cpus, totalmem, freemem } from 'node:os'
 import { promisify } from 'node:util'
 import { repository } from './projects.ts'
 
@@ -87,6 +89,20 @@ const run = promisify(execFile)
 async function sizes(paths: string[]) {
   const list = paths.filter((p) => existsSync(p))
   if (!list.length) return new Map<string, number>()
+  if (windows) {
+    async function bytes(path: string): Promise<number> {
+      const stat = await lstat(path)
+      if (stat.isSymbolicLink()) return 0
+      if (!stat.isDirectory()) return stat.size
+      let total = 0
+      for (const entry of await readdir(path))
+        total += await bytes(join(path, entry)).catch(() => 0)
+      return total
+    }
+    const result = new Map<string, number>()
+    for (const path of list) result.set(path, await bytes(path))
+    return result
+  }
   const { stdout } = await run(
     'nice',
     ['-n', '15', 'du', '-sx', '-B1', '--', ...list],
@@ -123,7 +139,7 @@ async function disk(root: string, base: string, ws: string) {
     modules,
     root,
     join(base, 'models'),
-    '/opt/kosh',
+    windows ? join(tools, 'codex') : '/opt/kosh',
     join(ws, 'tasks'),
     join(ws, 'worktrees'),
     repository(ws),
@@ -152,7 +168,10 @@ async function disk(root: string, base: string, ws: string) {
       groups()[i + 3] + tr('resources.profile'),
       size,
     ]),
-    [tr('resources.shared_codex_cli'), get('/opt/kosh')],
+    [
+      tr('resources.shared_codex_cli'),
+      get(windows ? join(tools, 'codex') : '/opt/kosh'),
+    ],
     [
       tr('resources.other_kosh_dependencies'),
       Math.max(0, deps - sum(packages)),
@@ -177,6 +196,14 @@ async function disk(root: string, base: string, ws: string) {
   ]
 }
 function hostTicks() {
+  if (windows)
+    return cpus().reduce(
+      (a, c) => ({
+        total: a.total + Object.values(c.times).reduce((x, y) => x + y, 0),
+        idle: a.idle + c.times.idle,
+      }),
+      { total: 0, idle: 0 },
+    )
   const vals = read('/proc/stat')
     .split('\n')[0]
     .trim()
@@ -186,8 +213,8 @@ function hostTicks() {
   return { total: vals.reduce((a, b) => a + b, 0), idle: vals[3] + vals[4] }
 }
 export function monitor(root: string, base: string) {
-  const hz = Number(execFileSync('getconf', ['CLK_TCK']))
-  const page = Number(execFileSync('getconf', ['PAGESIZE']))
+  const hz = windows ? 1e6 : Number(execFileSync('getconf', ['CLK_TCK']))
+  const page = windows ? 1 : Number(execFileSync('getconf', ['PAGESIZE']))
   let prev = new Map<number, Proc>(),
     last = 0,
     host = hostTicks()
@@ -197,11 +224,30 @@ export function monitor(root: string, base: string) {
   }[] = []
   function sample() {
     const at = performance.now(),
-      now = processes(root),
+      cpu = process.cpuUsage(),
+      now = windows
+        ? new Map([
+            [
+              process.pid,
+              {
+                started: 1,
+                parent: process.ppid,
+                args: process.argv,
+                ticks: cpu.user + cpu.system,
+                rss: process.memoryUsage().rss,
+                group: 0,
+              },
+            ],
+          ])
+        : processes(root),
       ticks = hostTicks()
     const elapsed = (at - last) / 1000
-    const uptime = parseFloat(read('/proc/uptime'))
-    const values = groups().map(() => ({ cpu: 0, rss: 0, count: 0 }))
+    const uptime = windows ? process.uptime() : parseFloat(read('/proc/uptime'))
+    const values = (windows ? groups().slice(0, 1) : groups()).map(() => ({
+      cpu: 0,
+      rss: 0,
+      count: 0,
+    }))
     for (const [id, p] of now) {
       if (p.group === undefined) continue
       const v = values[p.group],
@@ -219,8 +265,10 @@ export function monitor(root: string, base: string) {
       }
     }
     if (last) {
-      const available =
-        Number(read('/proc/meminfo').match(/MemAvailable:\s+(\d+)/)?.[1]) * 1024
+      const available = windows
+        ? freemem()
+        : Number(read('/proc/meminfo').match(/MemAvailable:\s+(\d+)/)?.[1]) *
+          1024
       values.push({
         cpu:
           100 *
@@ -259,7 +307,10 @@ export function monitor(root: string, base: string) {
       }
       const space = statfsSync(base)
       const rows = history.length
-        ? [...groups(), tr('resources.server')].map((name, i) => {
+        ? [
+            ...(windows ? groups().slice(0, 1) : groups()),
+            tr('resources.server'),
+          ].map((name, i) => {
             const values = history.map((s) => s.values[i])
             const stats = (key: 'cpu' | 'rss') => {
               const series = values.map((v) => v[key])

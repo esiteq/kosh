@@ -1,5 +1,5 @@
 ﻿# SPDX-License-Identifier: GPL-3.0-only
-param([switch]$Connect)
+param([switch]$Connect,[switch]$NoModel)
 $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent $PSScriptRoot
 $uk = (Read-Host 'Language [1] English (default) / [2] Українська') -eq '2'
@@ -15,8 +15,9 @@ function RequireKoshTool([string]$program) {
 function TestKoshResult([int]$status) {
     if ($status -ne 0) { throw (TextForKosh "Command failed ($status)." "Команда завершилася з помилкою ($status).") }
 }
-$mode = Read-Host (TextForKosh '[1] This PC (WSL2)  [2] Ubuntu server (SSH)' '[1] Цей ПК (WSL2)  [2] Сервер Ubuntu (SSH)')
-if ($mode -notin '1','2') { throw (TextForKosh 'Choose 1 or 2.' 'Виберіть 1 або 2.') }
+$mode = Read-Host (TextForKosh '[1] WSL2  [2] Linux server (SSH)  [3] Windows native (default)' '[1] WSL2  [2] Сервер Linux (SSH)  [3] Windows без WSL (типово)')
+if (!$mode -or $mode -eq '3') { . "$PSScriptRoot/native.ps1"; return }
+if ($mode -notin '1','2') { throw (TextForKosh 'Choose 1, 2 or 3.' 'Виберіть 1, 2 або 3.') }
 $local = $mode -eq '1'
 $distro = 'Ubuntu-24.04'
 if ($local) {
@@ -45,7 +46,7 @@ if ($local) {
 }
 $lang = if ($uk) { 'uk' } else { 'en' }
 $hold = if ($uk) {'Залиште вікно відкритим. Enter завершує підключення.'} else {'Keep this window open. Press Enter to disconnect.'}
-$session = 'set -e; cd ~/kosh-stack/kosh; . ~/.local/share/kosh/path.sh; systemctl --user start orchestra-dashboard; kosh dashboard; echo ' + "'$hold'" + '; read answer'
+$session = 'set -e; cd ~/kosh-stack/kosh; . ~/.local/share/kosh/path.sh; if test "${KOSH_MANUAL:-0}" = 1; then exec kosh serve; fi; systemctl --user start orchestra-dashboard; kosh dashboard; echo ' + "'$hold'" + '; read answer'
 $tempDir = Join-Path ([IO.Path]::GetTempPath()) ('kosh-'+[guid]::NewGuid().ToString('N'))
 try {
     if (-not $Connect) {
@@ -76,6 +77,7 @@ try {
         $setup += "else mkdir ~/kosh-stack/kosh; tar -xzf $source -C ~/kosh-stack/kosh; echo $digest > ~/kosh-stack/kosh/.kosh-package; fi; "
         if (-not $local) { $setup += "unlink $source; " }
         $setup += "cd ~/kosh-stack/kosh; bash install.sh --lang=$lang --auth=later; "
+        $setup += '. ~/.local/share/kosh/path.sh; if test "${KOSH_MANUAL:-0}" = 1; then exec kosh serve; fi; '
         $session = $setup + "echo '$hold'; read answer || :"
     }
     if ($local) {

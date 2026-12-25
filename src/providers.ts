@@ -6,6 +6,7 @@ import { binary, environment } from './isolation.ts'
 import { tmpdir } from 'node:os'
 import { libraryEnabled, modelFile } from './library.ts'
 
+import { reserve, windows } from './platform.ts'
 type Result = { state: string; code?: string }
 export const deviceUrl = 'https://auth.openai.com/codex/device'
 
@@ -19,9 +20,11 @@ export function providers(base: string, changed: () => void, cli = binary) {
   const invoke = (logout = false) =>
     new Promise<string>((resolve) => {
       execFile(
-        logout ? 'flock' : cli,
+        logout && !windows ? 'flock' : cli,
         logout
-          ? ['-n', '-E', '73', '-F', lock, cli, 'logout']
+          ? windows
+            ? ['logout']
+            : ['-n', '-E', '73', '-F', lock, cli, 'logout']
           : ['login', 'status'],
         { env, timeout: 8000, maxBuffer: 16384 },
         (err, out, stderr) => {
@@ -41,9 +44,13 @@ export function providers(base: string, changed: () => void, cli = binary) {
     })
   function login(): Promise<Result> {
     return new Promise((resolve) => {
+      const release = windows ? reserve(lock) : undefined
+      if (release === null) return resolve({ state: 'busy' })
       const child = spawn(
-        'flock',
-        ['-n', '-E', '73', '-F', lock, cli, 'app-server'],
+        windows ? cli : 'flock',
+        windows
+          ? ['app-server']
+          : ['-n', '-E', '73', '-F', lock, cli, 'app-server'],
         { env, stdio: ['pipe', 'pipe', 'ignore'] },
       )
       let loginId = '',
@@ -64,6 +71,7 @@ export function providers(base: string, changed: () => void, cli = binary) {
       child.stdin.on('error', () => {})
       child.on('error', () => finish('failed'))
       child.on('close', (code) => {
+        release?.()
         if (!finished) finish(code === 73 ? 'busy' : 'failed')
         pending = undefined
         changed()
@@ -138,12 +146,15 @@ export function providers(base: string, changed: () => void, cli = binary) {
       if (pending || loggingOut) return { state: 'busy' }
       if (action === 'login') return login()
       if (action === 'logout') {
+        const release = windows ? reserve(lock) : undefined
+        if (release === null) return { state: 'busy' }
         loggingOut = true
         try {
           outcome = await invoke(true)
           changed()
           return { state: outcome }
         } finally {
+          release?.()
           loggingOut = false
         }
       }

@@ -9,7 +9,7 @@ import {
   unlinkSync,
   writeFileSync,
 } from 'node:fs'
-import { join } from 'node:path'
+import { join, normalize } from 'node:path'
 import { retry, type Task, type Role, type Reply } from './model.ts'
 import { required, execute, save } from './runtime.ts'
 
@@ -48,7 +48,7 @@ export async function run(
   }
   const verify = async () => {
     if (
-      (await git('rev-parse', '--show-toplevel')) !== cwd ||
+      normalize(await git('rev-parse', '--show-toplevel')) !== cwd ||
       (await git('branch', '--show-current')) !== branch ||
       (await git('rev-parse', 'HEAD')) !== t.base
     )

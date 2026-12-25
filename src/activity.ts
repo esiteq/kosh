@@ -7,6 +7,7 @@ import { terminal } from './pipeline.ts'
 import { randomUUID } from 'node:crypto'
 import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs'
 import { join } from 'node:path'
+import { occupied, windows, background } from './platform.ts'
 import { execFile } from 'node:child_process'
 import { promisify } from 'node:util'
 import { prepareResume } from './budget.ts'
@@ -381,16 +382,18 @@ export async function live(workspace: string, selected: string | null) {
       cwd: repo,
     },
   )
-  const busy = await exec('flock', [
-    '-n',
-    '-E',
-    '73',
-    join(workspace, 'lock'),
-    '/bin/true',
-  ]).then(
-    () => false,
-    () => true,
-  )
+  const busy = windows
+    ? occupied(join(workspace, 'lock'))
+    : await exec('flock', [
+        '-n',
+        '-E',
+        '73',
+        join(workspace, 'lock'),
+        '/bin/true',
+      ]).then(
+        () => false,
+        () => true,
+      )
   const detail = current
     ? activity(
         current.startsWith('demo-')
@@ -566,13 +569,16 @@ export async function control(root: string, workspace: string, raw: unknown) {
   if (t.phase !== 'PENDING' && state.source?.base !== t.base)
     throw Error(tr('activity.project_changed_cancel_the_outdated_task'))
   if (state.busy) throw Error(tr('activity.task_already_running'))
-  await exec('flock', [
-    '-n',
-    join(storage(workspace), 'runner.lock'),
-    '/bin/true',
-  ]).catch(() => {
+  if (windows && occupied(join(storage(workspace), 'runner.lock')))
     throw Error(tr('activity.another_project_is_running'))
-  })
+  if (!windows)
+    await exec('flock', [
+      '-n',
+      join(storage(workspace), 'runner.lock'),
+      '/bin/true',
+    ]).catch(() => {
+      throw Error(tr('activity.another_project_is_running'))
+    })
   const token = randomUUID()
   save(join(dir, 'launch-' + token + '.json'), {
     extra: input.extra,
@@ -581,6 +587,19 @@ export async function control(root: string, workspace: string, raw: unknown) {
     phase: t.phase,
     hold: t.hold,
   })
+  if (
+    windows ||
+    process.env.KOSH_MANUAL === '1' ||
+    !existsSync('/run/systemd/system') ||
+    !process.env.XDG_RUNTIME_DIR
+  ) {
+    await background(root, [...cli, action], {
+      ...process.env,
+      KOSH_TARGET: id,
+      KOSH_LAUNCH: token,
+    })
+    return { id }
+  }
   const result = await execute(root, 'systemd-run', [
     '--user',
     '--quiet',

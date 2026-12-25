@@ -3,7 +3,9 @@ import { searchLocal, libraryEnabled } from './library.ts'
 import { historyContext, projectMemory } from './changelog.ts'
 import { binary, policy, environment } from './isolation.ts'
 import { mkdtempSync, rmSync } from 'node:fs'
-import { spawn } from 'node:child_process'
+import { tmpdir } from 'node:os'
+import { windows } from './platform.ts'
+import { spawn, spawnSync } from 'node:child_process'
 import {
   appendFileSync,
   readFileSync,
@@ -30,17 +32,24 @@ export async function execute(
   signal?: AbortSignal,
 ) {
   signal?.throwIfAborted()
-  const tmp = cmd === binary ? mkdtempSync('/tmp/kosh-run-') : null
+  const tmp = cmd === binary ? mkdtempSync(join(tmpdir(), 'kosh-run-')) : null
   const child = spawn(cmd, args, {
     cwd,
-    detached: true,
+    detached: !windows,
+    windowsHide: true,
     env: tmp ? environment(tmp) : { ...process.env, GIT_TERMINAL_PROMPT: '0' },
   })
   let output = '',
     expired = false
   const stop = () => {
     try {
-      if (child.pid) process.kill(-child.pid, 'SIGKILL')
+      if (child.pid && windows)
+        spawnSync(
+          join(process.env.SystemRoot!, 'System32', 'taskkill.exe'),
+          ['/PID', String(child.pid), '/T', '/F'],
+          { windowsHide: true },
+        )
+      else if (child.pid) process.kill(-child.pid, 'SIGKILL')
     } catch {}
   }
   signal?.addEventListener('abort', stop, { once: true })
@@ -88,6 +97,32 @@ export async function probe(cwd: string) {
     throw Error(tr('auth.required'))
   }
   for (const write of [false, true]) {
+    if (windows) {
+      const script = `
+        const f=require('node:fs'),p=require('node:path'),os=require('node:os')
+        const can=(path,mode)=>{try{f.accessSync(path,mode);return true}catch{return false}}
+        const writable=dir=>{
+          const file=p.join(dir,'kosh-probe-'+require('node:crypto').randomUUID())
+          try{f.writeFileSync(file,'',{flag:'wx'})}catch{return false}
+          f.unlinkSync(file)
+          return true
+        }
+        if(!can('.',4)||writable('.')!==${write}||writable('.git')||!writable(os.tmpdir())) process.exit(1)
+        for(const file of ['.npmrc','.ssh','.codex/auth.json','AppData/Local/KOSH/ai-workspace/dashboard.key'])
+          if(can(p.join(os.homedir(),file),4)) process.exit(1)
+        const s=require('node:net').connect(8787,'127.0.0.1',()=>process.exit(1))
+        s.on('error',e=>process.exit(['EPERM','EACCES','ENETUNREACH'].includes(e.code)?0:1))
+      `
+      await required(cwd, binary, [
+        ...policy(write),
+        'sandbox',
+        '--',
+        process.execPath,
+        '-e',
+        script,
+      ])
+      continue
+    }
     const script = [
       'test -r .',
       write ? 'test -w .' : 'test ! -w .',

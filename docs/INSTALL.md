@@ -2,24 +2,28 @@
 
 [Українська](INSTALL.uk.md) · [About KOSH](../README.md) · [User guide](USAGE.md)
 
-Choose one route. On Windows, section 1 covers both a local PC and a remote server.
+## 1. Windows 10/11 x64
 
-Allow several GB of free space and an internet connection. Use a regular Ubuntu 24.04 x64 account with sudo access. Setup installs dependencies, Node.js, Codex CLI and the local Qwen search model, checks the build, creates KOSH Demo and starts the dashboard. You sign in to ChatGPT yourself.
+**Windows x64.** [Download the ZIP](https://github.com/esiteq/kosh/archive/refs/heads/main.zip), extract it and open `install.cmd`. Choose your language and press Enter for native Windows (experimental). WSL2 and remote Linux over SSH are also available.
 
-## 1. From Windows
+1. Open `install.cmd` from the extracted folder. Press Enter for English or type **2** for Ukrainian.
+2. **Enter or 3** installs into `%LOCALAPPDATA%\KOSH`. You need PowerShell 5.1+, tar.exe and Git. If Git is missing, setup calls WinGet. KOSH uses its own Node.js and Codex. If Windows blocks scripts, check the ZIP source and file properties before extracting it.
+3. Open the private link and keep the window open. Ctrl+C stops the dashboard. Next time open `connect.cmd` and press Enter after selecting the language. Open a new terminal to use `kosh`.
 
-1. Extract the entire ZIP, open the `kosh` folder and double-click **install.cmd**.
-2. Press Enter for English or choose **2** for Ukrainian.
-3. Choose where KOSH should run.
-   - **1 — this PC.** KOSH runs inside Ubuntu on WSL2. If prompted, restart Windows, open Ubuntu 24.04, create a Linux user and run `install.cmd` again.
-   - **2 — server.** Enter an SSH address such as `alex@example.org`. Press Enter for the default port or type your own. Windows needs OpenSSH Client. Setup copies the files and opens a tunnel to the dashboard.
-4. Enter your password when prompted. Ubuntu hides the characters as you type. Wait for the private link and skip to step 3.
+After signing in to Codex, run `kosh doctor`. Agents require a passing sandbox check. Windows CPU and memory figures cover the dashboard and host. Android, dedicated browser tests and htpasswd administration require Linux.
 
-**Next time**, open **connect.cmd** and choose the same destination. Keep the window open while working. Press Enter to disconnect.
+Other menu options
 
-## 2. From a terminal to Ubuntu
+- **1 — Ubuntu via WSL2**. If prompted, restart, create your Ubuntu 24.04 user and run setup again.
+- **2 — remote Linux**. Requires OpenSSH Client. Enter `user@host` and your port or press Enter for the default. Setup transfers files and opens the tunnel.
 
-**Already connected to Ubuntu over SSH?** Run this as a regular user with sudo access
+## 2. Linux x64 or ARM64
+
+Use a regular account with sudo, Bash, wget, tar and util-linux. Setup detects APT, DNF or Pacman. Ubuntu x64 is the primary tested environment. Other glibc distributions and ARM64 need validation on the target hardware. Without user systemd run `kosh serve` in a new terminal.
+
+Setup downloads Qwen with at least 2 GiB available RAM and 4 GiB free disk space. Otherwise keyword search remains available. Linux accepts `--model` or `--no-model` to override this choice.
+
+**Already connected to Linux over SSH?** Run this as a regular user with sudo access
 
 ```bash
 wget -qO- https://esiteq.github.io/kosh/install.sh | bash

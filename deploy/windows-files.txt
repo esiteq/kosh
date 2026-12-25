@@ -84,3 +84,6 @@ web/kosh.png
 web/sonya.png
 web/team.png
 web/vasyl.png
+src/platform.ts
+scripts/native.ps1
+tests/platform.ts

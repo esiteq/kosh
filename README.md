@@ -34,15 +34,15 @@ Suppose you ask KOSH to find animals by name and test what happens when there ar
 
 ## Quick start
 
-**Already connected to Ubuntu over SSH?** Run this as a regular user with sudo access
+**Already connected to Linux over SSH?** Run this as a regular user with sudo access
 
 ```bash
 wget -qO- https://esiteq.github.io/kosh/install.sh | bash
 ```
 
-**Windows.** Extract the ZIP, open the `kosh` folder and double-click `install.cmd`. Choose your language, then install on this PC through WSL2 or on an Ubuntu server through SSH.
+**Windows x64.** [Download the ZIP](https://github.com/esiteq/kosh/archive/refs/heads/main.zip), extract it and open `install.cmd`. Choose your language and press Enter for native Windows (experimental). WSL2 and remote Linux over SSH are also available.
 
-**Ubuntu 24.04 x64.** Run `bash install.sh` from the KOSH folder as a regular user with sudo access. English is the default.
+**Linux x64 / ARM64.** Run `bash install.sh` from the KOSH folder as a regular user with sudo access. English is the default.
 
 Open the private link printed in the terminal. Next time on Windows, use `connect.cmd`.
 

@@ -41,11 +41,9 @@ export function searchLocal(
     )
   return new Promise<SearchResult>((resolve, reject) => {
     const child = execFile(
-      'nice',
+      process.platform === 'win32' ? process.execPath : 'nice',
       [
-        '-n',
-        '10',
-        process.execPath,
+        ...(process.platform === 'win32' ? [] : ['-n', '10', process.execPath]),
         join(root, 'scripts/library.mjs'),
         ws,
         modelFile(ws),

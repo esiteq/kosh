@@ -1,6 +1,9 @@
 import { join, dirname } from 'node:path'
 import { homedir, userInfo } from 'node:os'
-export const binary = '/opt/kosh/bin/codex'
+import { windows, tools } from './platform.ts'
+export const binary = windows
+  ? join(tools, 'codex', 'bin', 'codex.exe')
+  : '/opt/kosh/bin/codex'
 const nodeBin = dirname(process.execPath)
 export function policy(
   write: boolean,
@@ -9,13 +12,14 @@ export function policy(
   const access = write ? 'write' : 'read'
   const fs = [
     '":minimal"="read"',
-    '"/opt/kosh"="read"',
-    JSON.stringify(dirname(nodeBin)) + '="read"',
+    JSON.stringify(windows ? tools : '/opt/kosh') + '="read"',
+    JSON.stringify(windows ? nodeBin : dirname(nodeBin)) + '="read"',
     JSON.stringify(join(repo, '.git')) + '="read"',
     '":workspace_roots"="' + access + '"',
     '":tmpdir"="write"',
   ]
   return [
+    ...(windows ? ['-c', 'windows.sandbox="elevated"'] : []),
     '-c',
     'default_permissions="kosh"',
     '-c',
@@ -26,7 +30,39 @@ export function policy(
     'shell_environment_policy.inherit="core"',
   ]
 }
-export function environment(tmp: string) {
+export function environment(tmp: string): NodeJS.ProcessEnv {
+  if (windows) {
+    const env: NodeJS.ProcessEnv = {
+      HOME: homedir(),
+      USERPROFILE: homedir(),
+      TEMP: tmp,
+      TMP: tmp,
+      PATH: [
+        nodeBin,
+        join(tools, 'codex', 'codex-path'),
+        process.env.PATH,
+      ].join(';'),
+      npm_config_cache: join(tmp, 'npm'),
+      GIT_TERMINAL_PROMPT: '0',
+      GIT_OPTIONAL_LOCKS: '0',
+    }
+    for (const key of [
+      'SystemRoot',
+      'WINDIR',
+      'APPDATA',
+      'LOCALAPPDATA',
+      'COMSPEC',
+      'PATHEXT',
+      'USERNAME',
+      'ProgramData',
+      'ProgramFiles',
+      'USERDOMAIN',
+      'HOMEDRIVE',
+      'HOMEPATH',
+    ])
+      if (process.env[key]) env[key] = process.env[key]
+    return env
+  }
   return {
     HOME: homedir(),
     USER: userInfo().username,
@@ -43,6 +79,17 @@ export function environment(tmp: string) {
 
 // Give Node a regular pipe inside bwrap and retain npm's exit status.
 export function checkArguments(args: string[], repo?: string, mobile = false) {
+  if (windows) {
+    if (mobile) throw Error('Android builds require Linux')
+    return [
+      ...policy(true, repo),
+      'sandbox',
+      '--',
+      process.execPath,
+      join(nodeBin, 'node_modules/npm/bin/npm-cli.js'),
+      ...args,
+    ]
+  }
   return [
     ...policy(true, repo),
     'sandbox',

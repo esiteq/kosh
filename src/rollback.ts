@@ -8,7 +8,7 @@ import {
   statSync,
   mkdirSync,
 } from 'node:fs'
-import { join } from 'node:path'
+import { join, normalize } from 'node:path'
 import { randomUUID } from 'node:crypto'
 import { approved, advance } from './references.ts'
 import { save } from './runtime.ts'
@@ -75,9 +75,10 @@ function plan(ws: string, id: string) {
     throw Error(tr('rollback.task_worktree_missing_check_git_history'))
   if (
     realpathSync(target) !== target ||
-    git(target, 'rev-parse', '--show-toplevel') !== target ||
-    git(target, 'rev-parse', '--path-format=absolute', '--git-common-dir') !==
-      join(repo, '.git')
+    normalize(git(target, 'rev-parse', '--show-toplevel')) !== target ||
+    normalize(
+      git(target, 'rev-parse', '--path-format=absolute', '--git-common-dir'),
+    ) !== join(repo, '.git')
   )
     throw Error(tr('rollback.could_not_verify_the_worktree'))
   const branch = referenceOnly

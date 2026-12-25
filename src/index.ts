@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+import { reserve, windows } from './platform.ts'
 import { tr, language, saveLanguage } from './i18n.ts'
 import { browser } from './browser.ts'
 import { searchLocal, libraryEnabled } from './library.ts'
@@ -120,27 +121,38 @@ async function main() {
       'verify',
       'cancel',
     ].includes(command) &&
-    !process.env.ORCHESTRA_LOCKED
+    (windows || !process.env.ORCHESTRA_LOCKED)
   ) {
-    const r = spawnSync(
-      'flock',
-      [
-        '-n',
-        '-E',
-        '73',
-        join(workspace, 'lock'),
-        ...(['run', 'verify', 'resume'].includes(command)
-          ? ['flock', '-n', '-E', '73', join(baseDir, 'runner.lock')]
-          : []),
-        process.execPath,
-        ...process.argv.slice(1),
-      ],
-      { stdio: 'inherit', env: { ...process.env, ORCHESTRA_LOCKED: 'yes' } },
-    )
-    if (r.error) throw r.error
-    if (r.status === 73) throw Error(tr('index.another_task_is_running'))
-    process.exitCode = r.status ?? 1
-    return
+    if (windows) {
+      const locks = [join(workspace, 'lock')]
+      if (['run', 'verify', 'resume'].includes(command))
+        locks.push(join(baseDir, 'runner.lock'))
+      for (const file of locks) {
+        const release = reserve(file)
+        if (!release) throw Error(tr('index.another_task_is_running'))
+        process.once('exit', release)
+      }
+    } else {
+      const r = spawnSync(
+        'flock',
+        [
+          '-n',
+          '-E',
+          '73',
+          join(workspace, 'lock'),
+          ...(['run', 'verify', 'resume'].includes(command)
+            ? ['flock', '-n', '-E', '73', join(baseDir, 'runner.lock')]
+            : []),
+          process.execPath,
+          ...process.argv.slice(1),
+        ],
+        { stdio: 'inherit', env: { ...process.env, ORCHESTRA_LOCKED: 'yes' } },
+      )
+      if (r.error) throw r.error
+      if (r.status === 73) throw Error(tr('index.another_task_is_running'))
+      process.exitCode = r.status ?? 1
+      return
+    }
   }
   if (command === 'doctor') {
     console.log(

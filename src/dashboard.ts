@@ -631,5 +631,11 @@ export function serve(root: string, baseDir: string) {
       clearInterval(resources.timer)
       authProviders.close()
     })
-    .listen(8787, '127.0.0.1')
+    .listen(8787, '127.0.0.1', () => {
+      if (
+        (process.platform === 'win32' || process.env.KOSH_MANUAL === '1') &&
+        process.stdout.isTTY
+      )
+        dashboard(baseDir)
+    })
 }

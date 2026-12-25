@@ -23,3 +23,4 @@ SOH · Після build контролер запускає Chromium через 
 - 2026-12-25 · install.sh defaults to full system and service setup, deferred login. Windows uses the same installer via WSL2 or SSH. Keep deploy/windows-files.txt in sync with release files.
 - Streamed install.sh fetches esiteq/kosh main into ~/kosh-stack/kosh. Publishing requires approval.
 - Keep gh-pages/install.sh identical to main/install.sh and verify the public download after release.
+- Native Windows uses per-user tools, SQLite locks and mandatory sandbox checks. Linux retains flock and can start manually without systemd. The optional model needs 2 GiB available memory and 4 GiB disk by default.
