@@ -41,7 +41,7 @@ ws=$(dirname "$root")/ai-workspace
 bin=${KOSH_BIN_DIR:-"$HOME/.local/bin"}
 system=false
 service=false
-model=true
+model=auto
 mode=auto
 auth=later
 lang=en
@@ -55,17 +55,45 @@ for option in "$@"; do
     --system) system=true; mode=manual ;;
     --local) mode=manual ;;
     --service) service=true; mode=manual ;;
+    --model) model=true ;;
     --no-model) model=false ;;
-    --help) echo 'bash install.sh [--local | --system] [--service] [--no-model] [--lang=en|uk] [--auth=ask|login|later]'; exit 0 ;;
+    --help) echo 'bash install.sh [--local | --system] [--service] [--model | --no-model] [--lang=en|uk] [--auth=ask|login|later]'; exit 0 ;;
     *) die "Unknown option: $option" "Невідома опція: $option" ;;
   esac
 done
 if [[ $mode == auto ]]; then system=true; service=true; fi
 (( EUID != 0 )) || die 'Run as a regular user, without sudo.' "Запустіть під звичайним користувачем без sudo."
-[[ $(uname -sm) == 'Linux x86_64' ]] || die 'Linux x86_64 required' "Потрібна Linux x86_64"
+[[ $(uname -s) == Linux ]] || die 'Use install.cmd on Windows.' 'Для Windows використайте install.cmd.'
+case $(uname -m) in
+  x86_64)
+    arch=x64; vendor_arch=x86_64
+    node_hash=e18f625c59096773a08eabc889e41a9b44a265478ca3ad36441b66f8216dde17
+    cli_hash=B/+rnXGqC65TJO29PE38R2W/q+fdUe3l/+EMtStML5l2+0RHWO++8U2nOYMz26CYIeXO4b/m6eQluGbi9Upb+g== ;;
+  aarch64|arm64)
+    arch=arm64; vendor_arch=aarch64
+    node_hash=1d72b6c0f94bed300f455af7a57c373b1b899cf6768c51176b336a200db5de31
+    cli_hash=gWK0bE5DGVbjihSwp/gC60ihEdEx+Sdyth1mR8xojzFkLIjG24qP+5wKHPCm18/yYvudQKiey0z9KxC+ZsY5kQ== ;;
+  *) die 'Requires x64 or ARM64' 'Потрібно x64 або ARM64' ;;
+esac
+if [[ -r /etc/os-release ]]; then . /etc/os-release; fi
+ram=$(awk '/^MemAvailable:/ {print int($2/1024)}' /proc/meminfo)
+space=$(df -Pk "$root" | awk 'END {print int($4/1024)}')
+echo "${PRETTY_NAME:-Linux} ($arch) · RAM ${ram:-0} MiB · disk $space MiB"
+if [[ $model == auto ]]; then
+  model=true
+  if (( ram < 2048 || space < 4096 )); then
+    model=false
+    say 'Using keyword search to save resources. Use --model to force Qwen.' 'Для економії ресурсів працюватиме пошук за словами. Для Qwen додайте --model.'
+  fi
+fi
+if [[ $mode == auto ]] && ! systemctl --user show-environment >/dev/null 2>&1; then
+  service=false
+  say 'No user systemd session. Start manually with kosh serve.' 'Немає сеансу systemd. Запуск вручну через kosh serve.'
+fi
 [[ $bin == /* && $root != "$ws" && ! -L "$ws" ]] || die 'Invalid installation directory' "Некоректний каталог інсталяції"
 say '[1/5] Checking the server' '[1/5] Перевіряємо сервер'
 mkdir -p "$bin" "$ws"
+command -v flock >/dev/null || die 'Install util-linux for flock.' 'Встановіть util-linux для flock.'
 exec 9>>"$ws/runner.lock"
 flock -n 9 || die 'KOSH busy' "KOSH зайнятий"
 for name in kosh orchestra orch; do
@@ -97,17 +125,29 @@ fetch() { curl --fail --location --proto '=https' --proto-redir '=https' --retry
 verify() { printf '%s  %s\n' "$1" "$2" | sha256sum --check --status; }
 node_ok() { node -e 'const [a,b]=process.versions.node.split(".").map(Number);process.exit(a===24&&b>=12?0:1)' 2>/dev/null && command -v npm >/dev/null; }
 if "$system"; then
-  sudo -v
-  sudo apt-get update
-  sudo env DEBIAN_FRONTEND=noninteractive apt-get install -y ca-certificates curl openssl git util-linux xz-utils build-essential python3 cmake libgomp1 apache2-utils apparmor
+  common=(ca-certificates openssl git util-linux python3 cmake)
+  if command -v apt-get >/dev/null; then
+    sudo apt-get update
+    packages=("${common[@]}" curl xz-utils build-essential libgomp1 apache2-utils)
+    if [[ -d /sys/module/apparmor ]]; then packages+=(apparmor); fi
+    sudo env DEBIAN_FRONTEND=noninteractive apt-get install -y "${packages[@]}"
+  elif command -v dnf >/dev/null; then
+    packages=("${common[@]}" xz gcc-c++ make libgomp httpd-tools)
+    if ! command -v curl >/dev/null; then packages+=(curl); fi
+    sudo dnf install -y "${packages[@]}"
+  elif command -v pacman >/dev/null; then
+    sudo pacman -S --needed --noconfirm ca-certificates openssl git util-linux python cmake curl xz base-devel gcc-libs apache
+  else
+    die 'Use apt, dnf, pacman or prepare dependencies and pass --local.' 'Потрібні apt, dnf, pacman або підготовлені залежності й --local.'
+  fi
 fi
 for tool in curl git flock sha256sum tar openssl; do command -v "$tool" >/dev/null || die "Missing $tool. Use --system." "Немає $tool. Запустіть із --system."; done
 node_home="$HOME/.local/share/kosh/node-v24.24.0"
 if ! node_ok; then
   if [[ ! -x $node_home/bin/node ]]; then
     "$system" || die 'Install Node.js 24.12+ (24.x) and npm, or use --system.' "Встановіть Node.js 24.12+ серії 24 та npm або запустіть із --system."
-    fetch https://nodejs.org/dist/v24.24.0/node-v24.24.0-linux-x64.tar.xz "$tmp/node.tar.xz"
-    verify e18f625c59096773a08eabc889e41a9b44a265478ca3ad36441b66f8216dde17 "$tmp/node.tar.xz" || die 'Invalid Node archive' "Некоректний архів Node"
+    fetch https://nodejs.org/dist/v24.24.0/node-v24.24.0-linux-$arch.tar.xz "$tmp/node.tar.xz"
+    verify "$node_hash" "$tmp/node.tar.xz" || die 'Invalid Node archive' "Некоректний архів Node"
     mkdir -p "$(dirname "$node_home")"
     mkdir "$node_home"
     tar -xf "$tmp/node.tar.xz" --strip-components=1 -C "$node_home"
@@ -117,10 +157,10 @@ fi
 node_ok || die 'Node.js 24.x with npm required' "Потрібні Node.js 24.x та npm"
 if "$system" && [[ ! -x /opt/kosh/bin/codex ]]; then
   [[ ! -e /opt/kosh && ! -L /opt/kosh ]] || die 'Inspect existing /opt/kosh before setup' "Перевірте наявний каталог /opt/kosh"
-  fetch https://registry.npmjs.org/@openai/codex/-/codex-0.178.0-linux-x64.tgz "$tmp/cli.tgz"
-  [[ $(openssl dgst -sha512 -binary "$tmp/cli.tgz" | openssl base64 -A) == 'B/+rnXGqC65TJO29PE38R2W/q+fdUe3l/+EMtStML5l2+0RHWO++8U2nOYMz26CYIeXO4b/m6eQluGbi9Upb+g==' ]] || die 'Invalid CLI archive' "Некоректний архів CLI"
+  fetch https://registry.npmjs.org/@openai/codex/-/codex-0.178.0-linux-$arch.tgz "$tmp/cli.tgz"
+  [[ $(openssl dgst -sha512 -binary "$tmp/cli.tgz" | openssl base64 -A) == "$cli_hash" ]] || die 'Invalid CLI archive' "Некоректний архів CLI"
   tar -xzf "$tmp/cli.tgz" -C "$tmp"
-  vendor="$tmp/package/vendor/x86_64-unknown-linux-musl"
+  vendor="$tmp/package/vendor/$vendor_arch-unknown-linux-musl"
   sudo install -d -o root -g "$(id -gn)" -m 0750 /opt/kosh{,/bin,/codex-resources,/codex-path}
   for tool in bin/codex bin/codex-code-mode-host codex-resources/bwrap codex-path/rg; do
     sudo install -m 0750 -o root -g "$(id -gn)" "$vendor/$tool" "/opt/kosh/$tool"
@@ -201,6 +241,7 @@ if "$system"; then
   [[ $bin =~ ^/[a-zA-Z0-9_./-]+$ && $nodebin =~ ^/[a-zA-Z0-9_./-]+$ ]] || die 'Use simple paths for PATH.' 'Використовуйте прості шляхи для PATH.'
   mkdir -p "$HOME/.local/share/kosh"
   printf 'export PATH="%s:%s:$PATH"\n' "$bin" "$nodebin" > "$HOME/.local/share/kosh/path.sh"
+  if ! "$service"; then echo 'export KOSH_MANUAL=1' >> "$HOME/.local/share/kosh/path.sh"; fi
   profile="$HOME/.profile"
   for file in "$HOME/.bash_profile" "$HOME/.bash_login"; do
     if [[ -f $file ]]; then profile=$file; break; fi
