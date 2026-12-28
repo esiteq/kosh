@@ -84,3 +84,16 @@ Oleksii Bugrov built KOSH while developing Shelter of Hope. The name honors Ukra
 ## License
 
 Copyright © 2026 Oleksii Bugrov. KOSH code is distributed under [GNU GPL version 3 only](LICENSE), without warranty. Separately downloaded models, Codex CLI and dependencies have their own terms.
+
+## Mobile dashboard and task progress
+
+Open the dashboard over HTTPS. In About, choose **Install and notifications** to install the app or subscribe on this device. Alerts cover all projects on the dashboard and contain the task ID, project and status. Send a test notification before relying on alerts. Devices share the dashboard credential, so disable notifications before giving up access to a shared device.
+
+Task cards show the active stage, elapsed time, last activity and test counts. For Shelter of Hope, automatic checks can skip Chromium for documentation and unused media. Explicit verification still runs it.
+
+### Optional Shelter of Hope integrations
+
+Both features default to off. These files belong in the game workspace, outside Git.
+
+- `enable-preview` enables isolated previews on Linux with systemd and an authorized build environment. The preview button requires an authenticated HTTPS proxy. A failed preview does not invalidate a reviewed commit.
+- `auto-publish-shelter` must contain the HTTPS origin of a Vite site serving the local game checkout. Approval then fast-forwards a clean local main, checks the served game source and attempts to restore the previous checkout if verification fails and the tree is still clean. Approval remains recorded. This workflow does not push to a remote.

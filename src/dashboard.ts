@@ -16,6 +16,12 @@ import {
   libraryConfig,
 } from './library.ts'
 import { latest as fresh } from './source.ts'
+import { deployment } from './deploy.ts'
+import { pushService } from './push.ts'
+import { home } from './projects.ts'
+import { createReadStream, globSync } from 'node:fs'
+import { createHash } from 'node:crypto'
+import { idSchema, taskSchema } from './model.ts'
 import { approved } from './references.ts'
 import { binary } from './isolation.ts'
 import { execFile } from 'node:child_process'
@@ -94,6 +100,19 @@ export function serve(root: string, baseDir: string) {
       throw Error('Invalid HTTPS origin')
     origins.add(origin)
   }
+  const owner = createHash('sha256').update(key).digest('hex')
+  const push = pushService(
+    baseDir,
+    [...origins].find((s) => s.startsWith('https:')) ??
+      'https://github.com/esiteq/kosh',
+    undefined,
+    (value) => value === owner,
+  )
+  const pushTimer = setInterval(
+    () => push.flush().catch(() => console.warn('KOSH: push queue error')),
+    5000,
+  )
+  pushTimer.unref()
   let limits: Awaited<ReturnType<typeof fetchLimits>> | undefined
   let next = 0,
     stale = false,
@@ -120,6 +139,12 @@ export function serve(root: string, baseDir: string) {
   let searching = false
   const assets = new Map([
     ['/', ['index.html', 'text/html']],
+    [
+      '/manifest.webmanifest',
+      ['manifest.webmanifest', 'application/manifest+json'],
+    ],
+    ['/sw.js', ['sw.js', 'application/javascript']],
+    ['/mobile.js', ['mobile.js', 'application/javascript']],
     ['/work.js', ['work.js', 'application/javascript']],
     ['/app.js', ['app.js', 'application/javascript']],
     ['/conductor.png', ['conductor.png', 'image/png']],
@@ -150,6 +175,7 @@ export function serve(root: string, baseDir: string) {
           (req.method === 'POST' &&
             [
               '/api/library',
+              '/api/push',
               '/api/feedback',
               '/api/search',
               '/api/providers',
@@ -179,9 +205,11 @@ export function serve(root: string, baseDir: string) {
       if (
         ![
           '/api',
+          '/api/push',
           '/api/feedback',
           '/api/search',
           '/api/library',
+          '/api/preview',
           '/api/resources',
           '/api/about',
           '/api/providers',
@@ -199,6 +227,8 @@ export function serve(root: string, baseDir: string) {
         return fail(404)
       if (req.headers.authorization !== 'Bearer ' + key) return fail(401)
       res.setHeader('Content-Type', 'application/json')
+      if (url.pathname === '/api/push' && req.method === 'GET')
+        return res.end(JSON.stringify({ publicKey: push.publicKey }))
       if (url.pathname === '/api/about') {
         const { version } = JSON.parse(
           readFileSync(join(root, 'package.json'), 'utf8'),
@@ -237,6 +267,35 @@ export function serve(root: string, baseDir: string) {
         )
       } catch {
         return fail(404)
+      }
+      if (url.pathname === '/api/preview') {
+        const id = idSchema.safeParse(url.searchParams.get('id'))
+        if (!id.success || projectId(workspace) !== home) return fail(404)
+        const dir = join(workspace, 'tasks', id.data)
+        const file = join(dir, 'task.json')
+        if (!existsSync(file)) return fail(404)
+        const task = taskSchema.parse(JSON.parse(readFileSync(file, 'utf8')))
+        if (
+          task.id !== id.data ||
+          task.phase !== 'COMPLETED' ||
+          task.rollback ||
+          !task.commit ||
+          !/^[a-f0-9]{40}$/.test(task.commit) ||
+          task.commit !== url.searchParams.get('commit')
+        )
+          return fail(404)
+        const path = join(dir, task.commit + '.html.gz')
+        if (!existsSync(path)) return fail(404)
+        res.setHeader(
+          'Content-Security-Policy',
+          "sandbox allow-scripts; default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; media-src data: blob:; font-src data:; connect-src data: blob:; base-uri 'none'; form-action 'none'; frame-ancestors 'none'",
+        )
+        res.setHeader('Cross-Origin-Opener-Policy', 'same-origin')
+        res.setHeader('Content-Type', 'text/html; charset=utf-8')
+        res.setHeader('Content-Encoding', 'gzip')
+        return createReadStream(path)
+          .on('error', () => res.destroy())
+          .pipe(res)
       }
       if (url.pathname === '/api/resources')
         return res.end(
@@ -297,7 +356,14 @@ export function serve(root: string, baseDir: string) {
       }
       if (url.pathname === '/api/live')
         return res.end(
-          JSON.stringify(await live(workspace, url.searchParams.get('id'))),
+          JSON.stringify({
+            ...(await live(workspace, url.searchParams.get('id'))),
+            deployment: deployment(workspace),
+            previews:
+              projectId(workspace) === home
+                ? globSync('SOH-*/*.html.gz', { cwd: join(workspace, 'tasks') })
+                : [],
+          }),
         )
       if (url.pathname === '/api/commits' && url.searchParams.has('hash')) {
         const hash = url.searchParams.get('hash')!
@@ -313,6 +379,7 @@ export function serve(root: string, baseDir: string) {
       if (
         [
           '/api/library',
+          '/api/push',
           '/api/feedback',
           '/api/search',
           '/api/providers',
@@ -338,17 +405,23 @@ export function serve(root: string, baseDir: string) {
           body += part
           if (
             body.length >
-            (url.pathname === '/api/art'
-              ? 16008000
-              : url.pathname === '/api/search'
-                ? 4096
-                : creating || projects
-                  ? 85000
-                  : 256)
+            (url.pathname === '/api/push'
+              ? 6000
+              : url.pathname === '/api/art'
+                ? 16008000
+                : url.pathname === '/api/search'
+                  ? 4096
+                  : creating || projects
+                    ? 85000
+                    : 256)
           )
             return fail(413)
         }
         try {
+          if (url.pathname === '/api/push')
+            return res.end(
+              JSON.stringify(await push.manage(owner, JSON.parse(body))),
+            )
           if (url.pathname === '/api/providers') {
             const action = JSON.parse(body)?.action
             if (!['status', 'login', 'logout', 'cancel'].includes(action))
@@ -628,6 +701,7 @@ export function serve(root: string, baseDir: string) {
     }
   })
     .once('close', () => {
+      clearInterval(pushTimer)
       clearInterval(resources.timer)
       authProviders.close()
     })

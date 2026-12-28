@@ -1,0 +1,13 @@
+{
+  "id": "/",
+  "name": "KOSH",
+  "short_name": "KOSH",
+  "lang": "en",
+  "description": "KOSH tasks, agents and notifications",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#0d121c",
+  "theme_color": "#0d121c",
+  "icons": [{"src":"/kosh.png","type":"image/png","sizes":"1254x1254"}]
+}

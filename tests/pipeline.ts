@@ -190,8 +190,23 @@ test('cancel requested during planning skips the developer', async (ctx) => {
   assert.deepEqual(calls, ['conductor'])
 })
 
+function withGameCode(f: Awaited<ReturnType<typeof fixture>>) {
+  const ask = f.runner.ask
+  f.runner.ask = async (role, t) => {
+    if (role === 'developer') {
+      mkdirSync(join(f.cwd, 'apps/game/src'), { recursive: true })
+      writeFileSync(
+        join(f.cwd, 'apps/game/src/main.ts'),
+        'export const started = true',
+      )
+    }
+    return ask(role, t)
+  }
+}
+
 test('browser environment failures pause before review without using a fix, verify stops before AI', async (ctx) => {
   const f = await fixture()
+  withGameCode(f)
   ctx.after(f.cleanup)
   const ask = f.runner.ask
   let reviews = 0
@@ -221,6 +236,7 @@ test('browser environment failures pause before review without using a fix, veri
 })
 test('browser assertion failures go to developer', async (ctx) => {
   const f = await fixture()
+  withGameCode(f)
   ctx.after(f.cleanup)
   f.runner.browser = async () =>
     f.t.fixes
@@ -229,4 +245,52 @@ test('browser assertion failures go to developer', async (ctx) => {
   await f.start()
   assert.equal(f.t.fixes, 1)
   assert.equal(f.t.phase, 'COMPLETED')
+})
+
+test('game agents can update the root README.md', async (ctx) => {
+  const f = await fixture()
+  ctx.after(f.cleanup)
+  const ask = f.runner.ask
+  f.runner.ask = async (role, t) => {
+    if (role === 'developer')
+      writeFileSync(join(f.cwd, 'README.md'), 'Game docs')
+    return ask(role, t)
+  }
+  await f.start()
+  assert.equal(f.t.phase, 'COMPLETED', f.t.reason)
+  assert.equal(await f.git('show', 'ai/' + f.t.id + ':README.md'), 'Game docs')
+})
+
+test('unused level map and docs skip only Chromium and explain the decision', async (ctx) => {
+  const f = await fixture()
+  ctx.after(f.cleanup)
+  const ask = f.runner.ask
+  f.runner.ask = async (role, t) => {
+    if (role === 'developer') {
+      mkdirSync(join(f.cwd, 'apps/game/src/assets'), { recursive: true })
+      writeFileSync(
+        join(f.cwd, 'apps/game/src/assets/level-map-01-10.png'),
+        'map',
+      )
+      appendFileSync(
+        join(f.cwd, 'docs/SHELTER_OF_HOPE_SPEC.md'),
+        'level-map-01-10.png',
+      )
+    }
+    return ask(role, t)
+  }
+  let calls = 0
+  f.runner.browser = async () => {
+    calls++
+    return { code: 0, output: '# pass 1' }
+  }
+  await f.start()
+  assert.equal(f.t.phase, 'COMPLETED', f.t.reason)
+  assert.equal(calls, 0)
+  assert.deepEqual(f.t.checks.slice(0, 3), [
+    'typecheck: 0',
+    'test: 0',
+    'build: 0',
+  ])
+  assert.match(f.t.checks[3], /Chromium skipped|Chromium пропущено/)
 })

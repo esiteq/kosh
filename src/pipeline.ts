@@ -1,4 +1,5 @@
 import { tr } from './i18n.ts'
+import { browserSkip } from './browser-scope.ts'
 import { browserCounts } from './browser.ts'
 import { writeEntry } from './changelog.ts'
 import { summary } from './metrics.ts'
@@ -18,6 +19,7 @@ export interface Runner {
   generic?: boolean
   mobile?: boolean
   verifyOnly?: boolean
+  preview?: (commit: string) => Promise<void>
   browser?: (log: string) => ReturnType<typeof execute>
   preflight: () => Promise<void>
   ask: (role: Role, t: Task) => Promise<Reply>
@@ -58,7 +60,7 @@ export async function run(
     ? /^(app\/src\/|docs\/|CHANGELOG\.md$)/
     : runner.generic
       ? /^(src\/|tests\/|docs\/|CHANGELOG\.md$)/
-      : /^(apps\/game\/src\/|packages\/game-engine\/src\/|apps\/game\/e2e\/|docs\/|CHANGELOG\.md$)/
+      : /^(README\.md$|apps\/game\/index\.html$|apps\/game\/src\/|packages\/game-engine\/src\/|apps\/game\/e2e\/|docs\/|CHANGELOG\.md$)/
   const stage = async () => {
     await verify()
     const files = await git(
@@ -203,6 +205,10 @@ export async function run(
         case 'TESTING': {
           await unchanged()
           t.checks = []
+          const skip =
+            runner.browser && !runner.mobile && !runner.verifyOnly
+              ? browserSkip(cwd, [...t.files, ...(t.sourceFiles ?? [])])
+              : undefined
           for (const script of runner.mobile
             ? [
                 ':app:compileDebugKotlin',
@@ -213,7 +219,7 @@ export async function run(
                 'typecheck',
                 'test',
                 'build',
-                ...(runner.browser ? ['test:e2e'] : []),
+                ...(runner.browser && !skip ? ['test:e2e'] : []),
               ]) {
             const e2e = script === 'test:e2e'
             const started = Date.now()
@@ -291,6 +297,18 @@ export async function run(
           if (t.phase === 'TESTING') {
             await unchanged()
             runner.ensureCurrent?.()
+            if (skip) {
+              t.checks.push(skip)
+              appendFileSync(
+                join(dir, 'events.log'),
+                new Date().toISOString() +
+                  ' ' +
+                  t.id +
+                  ' TESTING ' +
+                  skip +
+                  '\n',
+              )
+            }
             t.phase = 'REVIEWING'
             if (runner.verifyOnly) {
               t.hold = 'PAUSED'
@@ -320,6 +338,15 @@ export async function run(
             t.id + ' ' + t.request.split('\n')[0].slice(0, 100),
           )
           t.commit = await git('rev-parse', 'HEAD')
+          if (runner.preview)
+            try {
+              await runner.preview(t.commit)
+            } catch {
+              appendFileSync(
+                join(dir, 'events.log'),
+                new Date().toISOString() + ' Preview build failed\n',
+              )
+            }
           t.phase = 'COMPLETED'
           break
       }

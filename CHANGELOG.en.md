@@ -1,5 +1,9 @@
 # KOSH changelog
 
+- 2026-12-28 · Task cards show the active agent, elapsed stage time, last activity and test progress. Task buttons show pending requests.
+- 2026-12-28 · Installable mobile dashboard and Web Push for completion, pauses, failures and input requests.
+- 2026-12-28 · Optional Shelter of Hope previews and approval-triggered publication with site checks and recovery.
+- 2026-12-28 · Game agents can edit the root README and game index.html. Automatic Chromium checks skip documentation and unreferenced media when the reference scan is conclusive.
 - Native Windows x64 setup (experimental), Linux package manager and architecture detection.
 - Public installation via GitHub Pages from the gh-pages branch.
 - Added streamed installation via wget with existing directory protection.

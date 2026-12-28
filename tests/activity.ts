@@ -175,3 +175,13 @@ test('review requests are historical after a fix, including interrupted follow-u
   assert.equal(reviewer().state, 'Схвалено')
   assert.equal(reviewer().reviews?.length, 2)
 })
+
+test('progress only counts complete test results and excludes raw log lines', async () => {
+  const { testProgress } = await import('../src/activity.ts')
+  assert.deepEqual(
+    testProgress(
+      'private command\n✔ first (2ms)\n✖ second (3ms)\n✔ partial',
+    ),
+    { passed: 1, failed: 1, skipped: 0, last: '✖ second' },
+  )
+})

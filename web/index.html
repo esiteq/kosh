@@ -6,7 +6,7 @@
   /><title>{{index.kosh_overview}}</title
   ><link rel="stylesheet" href="/app.css" />
   <link rel="icon" href="/kosh.png?v=front" type="image/png" />
-  <header>
+  <link rel="manifest" href="/manifest.webmanifest" crossorigin="use-credentials"><meta name="theme-color" content="#0d121c"><link rel="apple-touch-icon" href="/kosh.png"><header>
     <img
       class="conductor"
       src="/conductor.png"
@@ -110,6 +110,18 @@
       </button>
     </nav>
     <main>
+      <section id="mobile-panel" hidden aria-label="{{mobile.panel0}}">
+        <div class="split"><strong>{{mobile.panel0}}</strong><button class="ghost" id="hide-mobile">{{mobile.panel1}}</button></div>
+        <p id="push-state" role="status">{{mobile.panel2}}</p>
+        <div class="buttons">
+          <button id="install-app">{{mobile.panel3}}</button>
+          <div class="buttons" id="mobile-controls" hidden>
+            <button id="push-toggle">{{mobile.panel4}}</button>
+            <button id="push-test" class="ghost" hidden>{{mobile.panel5}}</button>
+          </div>
+        </div>
+        <p id="install-help" hidden role="status"></p>
+      </section>
       <div class="buttons" id="project-bar">
         <select id="project-choice" aria-label="{{index.project}}" disabled></select>
         <button class="ghost" id="project-edit" disabled>{{work.project_description}}</button>
@@ -282,7 +294,7 @@
             <div class="split"><strong>Gemini CLI</strong><span>{{auth.planned}}</span></div>
           </article>
           <h2>{{index.connected_agents}}</h2>
-          <p id="about-cli"></p>
+          <button id="open-mobile">{{mobile.settings}}</button><p id="about-cli"></p>
           <div id="about-agents"></div>
           <article>
             <i class="cat notary" aria-hidden="true"></i>
@@ -583,5 +595,5 @@
     </main>
   </div>
   <script src="/app.js"></script>
-  <script src="/work.js"></script>
+  <script src="/work.js"></script><script src="/mobile.js"></script>
 </html>

@@ -14,7 +14,8 @@ import {
 } from './projects.ts'
 import { replaceArt } from './sections.ts'
 import { projectCli } from './intake.ts'
-import { approved, approve, acceptHead } from './references.ts'
+import { approveAndPublish } from './deploy.ts'
+import { approved, acceptHead } from './references.ts'
 import { rollback } from './rollback.ts'
 import { binary, checkArguments } from './isolation.ts'
 import { prepareResume, settings, monitored } from './budget.ts'
@@ -204,7 +205,9 @@ async function main() {
   }
   if (command === 'approve') {
     if (active) throw Error(tr('index.finish_or_cancel_the_current_task'))
-    console.log(JSON.stringify(approve(workspace, args[0], args[1])))
+    console.log(
+      JSON.stringify(await approveAndPublish(workspace, args[0], args[1])),
+    )
     return
   }
   if (command === 'add') {
@@ -369,6 +372,13 @@ async function main() {
   await run(task, repo, dir, cwd, {
     mobile,
     verifyOnly,
+    preview:
+      selected === home &&
+      process.platform === 'linux' &&
+      existsSync(join(workspace, 'enable-preview'))
+        ? async (commit) =>
+            (await import('./preview.ts')).makePreview(cwd, dir, commit)
+        : undefined,
     browser: selected === home ? (log) => browser(cwd, log) : undefined,
     generic: selected !== home,
     ensureCurrent: () => {
@@ -390,6 +400,11 @@ async function main() {
     check: (args, log) =>
       execute(cwd, binary, checkArguments(args, repo, mobile), '', log),
   })
+  try {
+    ;(await import('./push.ts')).enqueueNotice(baseDir, selected, task)
+  } catch {
+    console.warn('KOSH: notification queue unavailable')
+  }
   if (task.phase !== 'COMPLETED' && !(verifyOnly && task.phase === 'REVIEWING'))
     process.exitCode = 1
 }

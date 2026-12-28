@@ -72,6 +72,61 @@ export function action(line: string) {
       return tr('activity.editing_files')
   } catch {}
 }
+// Expose completed test names only, never raw command output or agent prompts.
+export function testProgress(log: string) {
+  let passed = 0,
+    failed = 0,
+    skipped = 0,
+    last = ''
+  for (const line of log.split('\n').slice(0, -1)) {
+    if (/^✖ failing tests:/.test(line)) break
+    const m = line.match(/^\s*([✔✖﹣]) (.+?) \([\d.]+ms\)\s*$/)
+    if (!m) continue
+    if (m[1] === '✔') passed++
+    else if (m[1] === '✖') failed++
+    else skipped++
+    last = m[1] + ' ' + clean(m[2]).slice(0, 180)
+  }
+  return { passed, failed, skipped, last }
+}
+function progress(
+  dir: string,
+  files: string[],
+  phase: string,
+  attempt: number,
+  since: number,
+) {
+  const role = started[phase]
+  const prefix = attempt + '-'
+  const logs = files
+    .filter(
+      (f) =>
+        f.startsWith(prefix) &&
+        (role ? f === prefix + role + '.jsonl' : f.endsWith('.log')),
+    )
+    .map((f) => ({
+      name: f.slice(prefix.length, -4),
+      path: join(dir, f),
+      stat: statSync(join(dir, f)),
+    }))
+    .sort((a, b) => b.stat.mtimeMs - a.stat.mtimeMs)
+  const log = logs[0]
+  const testing = phase === 'TESTING'
+  const check = testing ? log?.name : undefined
+  const tests =
+    log &&
+    (check === 'test:e2e' || check === 'test') &&
+    log.stat.size <= 2097152
+      ? testProgress(readFileSync(log.path, 'utf8'))
+      : undefined
+  return {
+    role: role ?? 'system',
+    since,
+    updated: Math.max(since, log?.stat.mtimeMs ?? 0),
+    check,
+    tests,
+  }
+}
 export function activity(dir: string, running: boolean, summaryOnly = false) {
   const t = taskSchema.parse(
     JSON.parse(readFileSync(join(dir, 'task.json'), 'utf8')),
@@ -319,6 +374,17 @@ export function activity(dir: string, running: boolean, summaryOnly = false) {
       step: t.attempt + 2,
     })
   return {
+    ...(running && !t.hold && !terminal(t)
+      ? {
+          progress: progress(
+            dir,
+            files,
+            t.phase,
+            t.attempt,
+            times.get(step) ?? statSync(join(dir, 'task.json')).mtimeMs,
+          ),
+        }
+      : {}),
     budget: t.budget,
     attempt: t.attempt,
     rollback: t.rollback,

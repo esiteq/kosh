@@ -441,6 +441,11 @@ $('close').onclick = () => $('composer').close()
 async function submit(body) {
   if (sending) return
   sending = true
+  const trigger = document.activeElement?.closest('button')
+  if (trigger) {
+    trigger.setAttribute('aria-busy', 'true')
+    trigger.disabled = true
+  }
   const msg =
     body.action === 'add'
       ? $('form-error')
@@ -467,6 +472,10 @@ async function submit(body) {
   } catch (e) {
     msg.textContent = e.message
   } finally {
+    if (trigger) {
+      trigger.removeAttribute('aria-busy')
+      trigger.disabled = false
+    }
     sending = false
   }
 }
@@ -580,6 +589,53 @@ $('actions').onclick = (e) => {
     return
   taskAction(liveState.detail, { action, id, answer: $('answer')?.value })
 }
+const localText = (en, uk) => (document.documentElement.lang === 'uk' ? uk : en)
+function stageInfo(t) {
+  const p = t.progress
+  if (!p) {
+    if (t.phase === 'FAILED')
+      return (
+        '<p class="bad">' +
+        esc(
+          taskMessage(t) ||
+            localText(
+              'Check the task log before retrying.',
+              'Перевірте журнал завдання перед повторною спробою.',
+            ),
+        ) +
+        '</p>'
+      )
+    if (t.hold)
+      return (
+        '<p>' +
+        localText(
+          'Review the log, then choose Resume.',
+          'Перевірте журнал і натисніть «Продовжити».',
+        ) +
+        '</p>'
+      )
+    return ''
+  }
+  const c = p.tests
+  const details = c
+    ? [c.passed + ' ✔', c.failed + ' ✖', c.skipped + ' ↷', c.last].join(' · ')
+    : ''
+  return (
+    '<p class="stage-now" role="status">' +
+    esc(names[p.role]) +
+    ' · ' +
+    esc(p.check || statusLabel(t.phase)) +
+    ' · <span data-ms="0" data-since="' +
+    Number(p.since) +
+    '"></span><br>' +
+    esc(details) +
+    ' ' +
+    localText('Last activity', 'Остання активність') +
+    ' · ' +
+    esc(timeLabel(p.updated)) +
+    '</p>'
+  )
+}
 function tickGrid() {
   for (const el of $('task-grid').querySelectorAll('[data-ms]')) {
     const total =
@@ -646,6 +702,21 @@ function renderGrid() {
         if (!t.demo && canRollback(t))
           actions = button('rollback', tr('work.roll_back_changes'))
         if (!t.demo) actions += approvalButton(t)
+        if (
+          !t.demo &&
+          !t.rollback &&
+          t.phase === 'COMPLETED' &&
+          location.hostname !== '127.0.0.1' &&
+          liveState.previews?.includes(t.id + '/' + t.commit + '.html.gz')
+        )
+          actions +=
+            '<button data-preview="' +
+            esc(t.id) +
+            '" data-version="' +
+            esc(t.commit) +
+            '">' +
+            localText('Preview result', 'Переглянути результат') +
+            '</button>'
         const status = t.rollback
           ? 'ROLLED_BACK'
           : (t.hold ?? t.status ?? t.phase)
@@ -656,7 +727,7 @@ function renderGrid() {
           )
           .join('')
         return `<article data-id="${t.id}"><div class="split"><strong>${t.id} · ${esc(statusLabel(status))}</strong><div class="buttons">${actions}<button data-log="${t.demo ? liveState.current : t.id}${tr('work.log_alt')}${t.origin === 'codex' ? tr('work.codex_chat') : ''}
- <p>${esc(t.request)}</p>${active && t.reason ? '<p style="white-space:pre-wrap;overflow-wrap:anywhere">' + esc(taskMessage(t)) + '</p>' : ''}
+ ${stageInfo(t)}<p>${esc(t.request)}</p>${active && t.reason ? '<p style="white-space:pre-wrap;overflow-wrap:anywhere">' + esc(taskMessage(t)) + '</p>' : ''}
  ${reviewCard(t)}${taskDetails(t)}${tr('work.table_aria_label_agents')}${t.id}${tr('work.agent_start_stop_duration_current_status')}${rows || tr('work.agent_data_unavailable')}</tbody></table></article>`
       })
       .join('') || tr('work.no_tasks_found')
@@ -676,6 +747,15 @@ setInterval(() => {
   if (!$('past').hidden) tickGrid()
 }, 1000)
 $('task-grid').onclick = (e) => {
+  if (e.target.dataset.preview) {
+    const { preview, version } = e.target.dataset
+    window.open(
+      '/api/preview?' + new URLSearchParams({ id: preview, commit: version }),
+      '_blank',
+      'noopener,noreferrer',
+    )
+    return
+  }
   if (e.target.dataset.tests) {
     $('test-choice').dataset.wanted = e.target.dataset.tests
     switchPage('testing')
@@ -863,13 +943,24 @@ async function rollbackTask(id) {
 
 function approvalButton(t) {
   if (t.rollback || t.phase !== 'COMPLETED' || !t.commit) return ''
+  const d = liveState?.deployment
+  if (d?.commit === t.commit && t.approvedAt) {
+    if (d.status === 'published' && d.head === t.commit)
+      return '<em>✓ ' + localText('Published', 'Опубліковано') + '</em>'
+    if (d.status === 'failed')
+      return '<span class="bad">' + esc(d.message) + '</span>'
+  }
   if (t.approvedAt)
     return tr('work.approved') + timeLabel(t.approvedAt) + '</em>'
   if (t.base !== liveState?.source?.base) return tr('work.previous_base')
   return (
     '<button data-command="approve" data-commit="' +
     t.commit +
-    tr('work.approve_version')
+    (d
+      ? '">' +
+        localText('Approve and publish', 'Затвердити й опублікувати') +
+        '</button>'
+      : tr('work.approve_version'))
   )
 }
 function confirmApproval(id, commit) {
@@ -880,6 +971,12 @@ function confirmApproval(id, commit) {
         ' · ' +
         commit.slice(0, 10) +
         tr('work.for_all_future_tasks_in_this') +
+        (liveState.deployment
+          ? localText(
+              ' This also publishes to main.',
+              ' Це також опублікує зміни в main.',
+            )
+          : '') +
         (liveState.source?.paths.length
           ? tr('work.including_external_changes') +
             liveState.source.paths.join('\n')

@@ -1196,3 +1196,22 @@ header,
 #codex-code {display:block;font: bold 22px monospace;letter-spacing:2px; margin-top:12px;user-select:all}
 #codex-state[data-state=connected] {color:#69e0bd}
 #codex-event {color:#ffcb98}
+#mobile-panel {
+  background: #112d2b;
+  border: 1px solid #337966;
+  border-radius: 14px;
+  padding: clamp(12px, 2vw, 22px);
+  margin: 14px 0;
+  overflow-wrap: anywhere;
+}
+#mobile-panel strong { color: #80ebca; }
+#mobile-panel .buttons, #mobile-panel .split { flex-wrap: wrap; gap: 8px; }
+#mobile-panel button { min-height:44px; padding: 10px 14px; }
+#mobile-panel [hidden], #mobile-panel[hidden] { display:none; }
+.notified-task { outline: 2px solid #69e0bd; scroll-margin-top: 16px; }
+button:active {transform:translateY(2px);filter:brightness(.78)}
+button[aria-busy=true]{cursor:progress;opacity:.7}
+button[aria-busy=true]::after,.stage-now::before{content:"";display:inline-block;width:.8em;height:.8em;margin:0 .5em;border:2px solid currentColor;border-right-color:transparent;border-radius:50%;animation:koshspin 1s linear infinite}
+.stage-now{color:#69e0bd;overflow-wrap:anywhere}
+@keyframes koshspin{to{transform:rotate(360deg)}}
+@media(prefers-reduced-motion:reduce){.stage-now::before,button[aria-busy=true]::after{animation:none}}

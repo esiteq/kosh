@@ -87,3 +87,14 @@ web/vasyl.png
 src/platform.ts
 scripts/native.ps1
 tests/platform.ts
+scripts/preview.mjs
+src/browser-scope.ts
+src/deploy.ts
+src/preview.ts
+src/push.ts
+tests/browser-scope.ts
+tests/deploy.ts
+tests/push.ts
+web/manifest.webmanifest
+web/mobile.js
+web/sw.js
