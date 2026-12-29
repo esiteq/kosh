@@ -1,4 +1,8 @@
 {
+  "index.auto_resume": "Automatically resume tasks when Codex quota resets",
+  "index.auto_hint": "Applies to this project. Manual pauses, requests for input and exhausted task budgets still require your decision.",
+  "work.auto_notice": "Automatic resume after quota verification. Earliest check — ",
+  "app.quota_saved": "Saved",
   "files.add_files": "+ Add files",
   "files.paste_ctrl_v_or_drop_files_her": "Paste (Ctrl+V) or drop files here.",
   "files.png_jpg_webp_pdf_docx_xlsx_ppt": "PNG, JPG, WebP, PDF, DOCX, XLSX, PPTX, ODT, TXT, MD, CSV, JSON · up to 8 files, 25 MiB total.",

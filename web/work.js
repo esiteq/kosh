@@ -698,6 +698,8 @@ $('actions').onclick = (e) => {
 }
 const localText = (en, uk) => (document.documentElement.lang === 'uk' ? uk : en)
 function stageInfo(t) {
+  if(t.hold==='PAUSED' && t.quotaRetryAt && data?.settings?.autoResume!==false)
+    return '<p>'+esc(tr('work.auto_notice')+new Date(t.quotaRetryAt).toLocaleString())+'</p>'
   const p = t.progress
   if (!p) {
     if (t.phase === 'FAILED')

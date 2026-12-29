@@ -1,3 +1,5 @@
+import { QuotaPause, quotaFailure } from './quota.ts'
+import { tr as translateQuota } from './i18n.ts'
 import { agentFiles, isImage } from './attachments.ts'
 import { tr, agentInstructions } from './i18n.ts'
 import { searchLocal, libraryEnabled } from './library.ts'
@@ -279,6 +281,11 @@ export function agent(
         undefined,
         signal,
       )
+      if (result.code && quotaFailure(result.output))
+        throw new QuotaPause(
+          translateQuota('budget.codex_account_quota_exhausted'),
+          Date.now() + 300000,
+        )
       if (result.code) throw Error('Codex: ' + result.output.slice(-600))
       return schema.parse(JSON.parse(readFileSync(prefix + '.json', 'utf8')))
     } finally {

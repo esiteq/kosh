@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+import { ready } from './auto-resume.ts'
 import { decodeFiles, saveTask } from './attachments.ts'
 import { reserve, windows } from './platform.ts'
 import { tr, language, saveLanguage } from './i18n.ts'
@@ -313,12 +314,23 @@ async function main() {
     )
       throw Error(tr('index.request_mismatch'))
     const file = join(dir, 'launch-' + process.env.KOSH_LAUNCH + '.json')
-    const { answer, attempt, phase, hold, extra } = JSON.parse(
+    const { answer, attempt, phase, hold, extra, automatic } = JSON.parse(
       readFileSync(file, 'utf8'),
     )
     unlinkSync(file)
     if (task.attempt !== attempt || task.phase !== phase || task.hold !== hold)
       throw Error(tr('index.task_state_changed'))
+    if (automatic !== undefined) {
+      if (
+        command !== 'resume' ||
+        extra ||
+        answer ||
+        automatic !== task.quotaRetryAt ||
+        !(await ready(workspace, task))
+      )
+        return
+      console.log('KOSH: quota restored', task.id)
+    }
     extension = extra
     if (answer) args.push(answer)
   } else if (command === 'resume') {
@@ -332,6 +344,7 @@ async function main() {
   }
   if (command === 'cancel') {
     if (args[0] !== active.id) throw Error(tr('index.expected_id') + active.id)
+    delete active.quotaRetryAt
     delete active.hold
     active.phase = 'CANCELLED'
     save(join(dir, 'task.json'), active)
@@ -372,6 +385,7 @@ async function main() {
   if (command === 'resume') prepareResume(task, extension)
   if (command === 'resume' && args.length) task.answers.push(args.join(' '))
   delete task.hold
+  delete task.quotaRetryAt
   delete task.reason
   const requestPause = () => writeFileSync(join(dir, 'pause'), '')
   process.on('SIGINT', requestPause)

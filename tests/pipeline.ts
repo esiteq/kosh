@@ -294,3 +294,26 @@ test('unused level map and docs skip only Chromium and explain the decision', as
   ])
   assert.match(f.t.checks[3], /Chromium skipped|Chromium пропущено/)
 })
+
+test('Codex quota checkpoint resumes the same stage without consuming a fix', async (ctx) => {
+  const { QuotaPause } = await import('../src/quota.ts')
+  const f = await fixture()
+  ctx.after(f.cleanup)
+  const ask = f.runner.ask,
+    when = Date.now() + 60000
+  f.runner.ask = async (role, t) => {
+    if (role === 'developer') throw new QuotaPause('quota', when)
+    return ask(role, t)
+  }
+  await f.start()
+  assert.equal(f.t.hold, 'PAUSED')
+  assert.equal(f.t.phase, 'DEVELOPING')
+  assert.equal(f.t.quotaRetryAt, when)
+  assert.equal(f.t.fixes, 0)
+  delete f.t.hold
+  delete f.t.reason
+  delete f.t.quotaRetryAt
+  f.runner.ask = ask
+  await f.start()
+  assert.equal(f.t.phase, 'COMPLETED', f.t.reason)
+})

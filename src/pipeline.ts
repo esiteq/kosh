@@ -1,3 +1,4 @@
+import { QuotaPause } from './quota.ts'
 import { tr } from './i18n.ts'
 import { browserSkip } from './browser-scope.ts'
 import { browserCounts } from './browser.ts'
@@ -354,10 +355,13 @@ export async function run(
   } catch (e) {
     t.hold = 'PAUSED'
     t.reason = e instanceof Error ? e.message : String(e)
+    if (e instanceof QuotaPause && !existsSync(join(dir, 'pause')))
+      t.quotaRetryAt = e.retryAt
   }
   if (!terminal(t) && existsSync(join(dir, 'cancel'))) {
     t.phase = 'CANCELLED'
     delete t.hold
+    delete t.quotaRetryAt
     delete t.reason
   }
   checkpoint()

@@ -394,6 +394,7 @@ export function activity(dir: string, running: boolean, summaryOnly = false) {
     attachments: t.attachments,
     request: t.request,
     phase: t.phase,
+    quotaRetryAt: t.quotaRetryAt,
     hold: t.hold,
     reason: t.reason ? clean(t.reason) : undefined,
     agents,
@@ -539,7 +540,12 @@ export const commandSchema = z.discriminatedUnion('action', [
   }),
 ])
 
-export async function control(root: string, workspace: string, raw: unknown) {
+export async function control(
+  root: string,
+  workspace: string,
+  raw: unknown,
+  automatic?: number,
+) {
   const input = commandSchema.parse(raw)
   const cli = [join(root, 'src/index.ts'), '--project=' + projectId(workspace)]
   if (input.action === 'accept-head') {
@@ -623,6 +629,11 @@ export async function control(root: string, workspace: string, raw: unknown) {
   if (t.id !== id || terminal(t)) throw Error(tr('activity.task_finished'))
   if (input.extra && action !== 'resume')
     throw Error(tr('activity.you_can_increase_the_budget_when'))
+  if (
+    automatic !== undefined &&
+    (action !== 'resume' || automatic !== t.quotaRetryAt || t.hold !== 'PAUSED')
+  )
+    throw Error('Stale quota pause')
   if (action === 'resume') prepareResume(t, input.extra)
   if (action === 'pause' || action === 'cancel') {
     if (action === 'cancel' && (await live(workspace, id)).busy) {
@@ -656,6 +667,7 @@ export async function control(root: string, workspace: string, raw: unknown) {
     })
   const token = randomUUID()
   save(join(dir, 'launch-' + token + '.json'), {
+    automatic,
     extra: input.extra,
     answer: input.answer ?? '',
     attempt: t.attempt,

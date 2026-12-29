@@ -256,6 +256,7 @@ export function history(base: string) {
         plan: t.plan,
         changes: t.changes,
         review: t.review,
+        quotaRetryAt:t.quotaRetryAt,
         reason: t.reason?.split('\n')[0].slice(0, 200),
         roles,
         total,

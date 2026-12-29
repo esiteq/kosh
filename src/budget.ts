@@ -1,13 +1,18 @@
+import { accountState, QuotaPause } from './quota.ts'
 import { tr } from './i18n.ts'
 import { existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { fetchLimits } from './metrics.ts'
-import { extensionSchema, settingsSchema, type Task } from './model.ts'
+import { extensionSchema, preferencesSchema, type Task } from './model.ts'
 import { save } from './runtime.ts'
 
 export function settings(dir: string) {
+  const { five, week } = preferences(dir)
+  return { five, week }
+}
+export function preferences(dir: string) {
   const path = join(dir, 'limits.json')
-  return settingsSchema.parse(
+  return preferencesSchema.parse(
     existsSync(path)
       ? JSON.parse(readFileSync(path, 'utf8'))
       : { five: 90, week: 90 },
@@ -128,7 +133,10 @@ export async function monitored<T>(
     t.budget!.active = stage !== 'end'
 
     save(join(dir, 'task.json'), t)
-    checkBudget(t)
+    checkBudget(t, false)
+    const { reset } = accountState(snapshot)
+    if (reset)
+      throw new QuotaPause(tr('budget.codex_account_quota_exhausted'), reset)
   }
   checkBudget(t, false)
   await sample('start')

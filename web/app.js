@@ -307,7 +307,7 @@ const auth = () => ({
     : {}),
 })
 let editing = false
-for (const key of ['five', 'week'])
+for (const key of ['five', 'week','auto-resume'])
   $(key).oninput = () => {
     editing = true
     $('saved').textContent = tr('app.unsaved')
@@ -317,6 +317,7 @@ $('save').onclick = async () => {
   const values = {
     five: $('five').valueAsNumber,
     week: $('week').valueAsNumber,
+    autoResume:$('auto-resume').checked,
   }
   $('save').disabled = true
   try {
@@ -330,8 +331,9 @@ $('save').onclick = async () => {
       body: JSON.stringify(values),
     })
     if (!r.ok) throw Error()
+    data.settings=values
     editing = false
-    $('saved').textContent = tr('app.saved_for_new_tasks')
+    $('saved').textContent = tr('app.quota_saved')
   } catch {
     $('saved').textContent = tr('app.could_not_save')
   } finally {
@@ -369,6 +371,7 @@ async function refresh() {
       )
     data = await r.json()
     window.syncNotary?.(data.libraryEnabled)
+    if (!editing) $('auto-resume').checked=data.settings.autoResume!==false
     if (!editing)
       for (const key of ['five', 'week']) $(key).value = data.settings[key]
     renderLimits()

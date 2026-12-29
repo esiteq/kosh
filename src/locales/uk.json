@@ -1,4 +1,8 @@
 {
+  "index.auto_resume": "Автоматично продовжувати завдання після поновлення квоти Codex",
+  "index.auto_hint": "Для цього проєкту. Ручна пауза, запит відповіді й вичерпаний бюджет завдання потребують вашого рішення.",
+  "work.auto_notice": "Автопродовження після перевірки квоти Codex. Найраніше — ",
+  "app.quota_saved": "Збережено",
   "files.add_files": "+ Додати файли",
   "files.paste_ctrl_v_or_drop_files_her": "Вставте з буфера (Ctrl+V) або перетягніть файли сюди.",
   "files.png_jpg_webp_pdf_docx_xlsx_ppt": "PNG, JPG, WebP, PDF, DOCX, XLSX, PPTX, ODT, TXT, MD, CSV, JSON · до 8 файлів, 25 МіБ сумарно.",

@@ -16,6 +16,9 @@ export const phases = [
 ] as const
 const cap = z.int().min(0).max(100)
 export const settingsSchema = z.strictObject({ five: cap, week: cap })
+export const preferencesSchema = settingsSchema.extend({
+  autoResume: z.boolean().optional(),
+})
 export const extensionSchema = settingsSchema.extend({
   attempt: z.int().nonnegative(),
 })
@@ -42,6 +45,7 @@ export const taskSchema = z.strictObject({
   phase: z.enum(phases),
   fixes: z.int().min(0).max(2),
   attempt: z.int().nonnegative(),
+  quotaRetryAt: z.int().positive().optional(),
   hold: z.enum(['PAUSED', 'NEEDS_INPUT']).optional(),
   reason: z.string().optional(),
   plan: z.string().optional(),

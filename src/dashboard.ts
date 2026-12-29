@@ -1,3 +1,4 @@
+import { scheduleResume } from './auto-resume.ts'
 import { attachmentLimit, readAttachment } from './attachments.ts'
 import { providers } from './providers.ts'
 import {
@@ -47,8 +48,8 @@ import {
   control,
   commandSchema,
 } from './activity.ts'
-import { settings } from './budget.ts'
-import { settingsSchema } from './model.ts'
+import { preferences } from './budget.ts'
+import { preferencesSchema } from './model.ts'
 import { save } from './runtime.ts'
 import { createServer } from 'node:http'
 import { readFileSync, existsSync, writeFileSync } from 'node:fs'
@@ -114,6 +115,9 @@ export function serve(root: string, baseDir: string) {
     5000,
   )
   pushTimer.unref()
+  const resumeTimer = scheduleResume(baseDir, (ws, t) =>
+    control(root, ws, { action: 'resume', id: t.id }, t.quotaRetryAt),
+  )
   let limits: Awaited<ReturnType<typeof fetchLimits>> | undefined
   let next = 0,
     stale = false,
@@ -676,9 +680,12 @@ export function serve(root: string, baseDir: string) {
             res.writeHead(204)
             return res.end()
           }
-          const parsed = settingsSchema.safeParse(JSON.parse(body))
+          const parsed = preferencesSchema.safeParse(JSON.parse(body))
           if (!parsed.success) return fail(400)
-          save(join(workspace, 'limits.json'), parsed.data)
+          save(join(workspace, 'limits.json'), {
+            ...preferences(workspace),
+            ...parsed.data,
+          })
         } catch (e) {
           if (e instanceof SyntaxError) return fail(400)
           throw e
@@ -720,7 +727,7 @@ export function serve(root: string, baseDir: string) {
           limits,
           stale,
           libraryEnabled: libraryEnabled(workspace),
-          settings: settings(workspace),
+          settings: preferences(workspace),
           history: { ...records, tasks },
           local: sessions(),
         }),
@@ -730,6 +737,7 @@ export function serve(root: string, baseDir: string) {
     }
   })
     .once('close', () => {
+      clearInterval(resumeTimer)
       clearInterval(pushTimer)
       clearInterval(resources.timer)
       authProviders.close()
