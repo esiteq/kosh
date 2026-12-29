@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+import { decodeFiles, saveTask } from './attachments.ts'
 import { reserve, windows } from './platform.ts'
 import { tr, language, saveLanguage } from './i18n.ts'
 import { browser } from './browser.ts'
@@ -223,14 +224,24 @@ async function main() {
       args[0] === '--codex' ? 'codex' : args[0] === '--web' ? 'web' : 'cli'
     if (origin === 'codex' && args.length !== 1)
       throw Error(tr('index.pass_the_task_text_via_stdin'))
+    const payload =
+      origin === 'web' && args[1] === '--files'
+        ? JSON.parse(readFileSync(0, 'utf8'))
+        : undefined
+    const files = decodeFiles(payload ? payload.attachments : [])
     const task = taskSchema.parse({
+      attachments: files.length ? files.map((f) => f.info) : undefined,
       origin,
       budget: { caps: settings(workspace) },
       id,
       base,
       sourceApproved: source.approved,
       sourceFiles: source.paths,
-      request: origin !== 'cli' ? readFileSync(0, 'utf8') : args.join(' '),
+      request: payload
+        ? payload.request
+        : origin !== 'cli'
+          ? readFileSync(0, 'utf8')
+          : args.join(' '),
       phase: 'PENDING',
       fixes: 0,
       attempt: 0,
@@ -238,8 +249,7 @@ async function main() {
       answers: [],
       files: [],
     })
-    mkdirSync(join(tasks, id))
-    save(join(tasks, id, 'task.json'), task)
+    saveTask(tasks, task, files)
     console.log(id, base)
     return
   }

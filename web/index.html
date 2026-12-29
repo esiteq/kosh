@@ -245,6 +245,14 @@
           placeholder="{{index.what_should_be_done_and_how}}"
           aria-label="{{index.task_description}}"
         ></textarea>
+        <div id="file-zone">
+          <button type="button" class="ghost" id="pick-files">{{files.add_files}}</button>
+          <input type="file" id="task-files" multiple hidden accept=".png,.jpg,.jpeg,.webp,.pdf,.txt,.md,.csv,.json,.docx,.xlsx,.pptx,.odt">
+          <small>{{files.paste_ctrl_v_or_drop_files_her}}</small>
+          <small>{{files.png_jpg_webp_pdf_docx_xlsx_ppt}}</small>
+          <div id="file-list" aria-live="polite"></div>
+          <small>{{files.agents_can_read_these_files_do}}</small>
+        </div>
         <p id="caps"></p>
         <p id="form-error" class="bad" role="alert"></p>
         <button id="create">{{index.create_task}}</button>

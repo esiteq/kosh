@@ -1,3 +1,4 @@
+import { attachmentLimit, readAttachment } from './attachments.ts'
 import { providers } from './providers.ts'
 import {
   tr,
@@ -159,7 +160,7 @@ export function serve(root: string, baseDir: string) {
     res.setHeader('Cache-Control', 'no-store')
     res.setHeader(
       'Content-Security-Policy',
-      "default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'; base-uri 'none'; object-src 'none'; form-action 'none'",
+      "default-src 'self'; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'; base-uri 'none'; object-src 'none'; form-action 'none'",
     )
     res.setHeader('X-Content-Type-Options', 'nosniff')
     res.setHeader('Referrer-Policy', 'no-referrer')
@@ -209,6 +210,7 @@ export function serve(root: string, baseDir: string) {
           '/api/feedback',
           '/api/search',
           '/api/library',
+          '/api/attachment',
           '/api/preview',
           '/api/resources',
           '/api/about',
@@ -267,6 +269,31 @@ export function serve(root: string, baseDir: string) {
         )
       } catch {
         return fail(404)
+      }
+      if (url.pathname === '/api/attachment') {
+        const id = idSchema.safeParse(url.searchParams.get('id'))
+        const index = url.searchParams.get('index') ?? ''
+        if (req.method !== 'GET' || !id.success || !/^[0-7]$/.test(index))
+          return fail(404)
+        const dir = join(workspace, 'tasks', id.data)
+        if (!existsSync(join(dir, 'task.json'))) return fail(404)
+        const task = taskSchema.parse(
+          JSON.parse(readFileSync(join(dir, 'task.json'), 'utf8')),
+        )
+        const info = task.attachments?.[Number(index)]
+        if (task.id !== id.data || !info) return fail(404)
+        const { bytes } = readAttachment(dir, Number(index), info)
+        res.setHeader('Cache-Control', 'private, no-store')
+        res.setHeader('Content-Type', 'application/octet-stream')
+        res.setHeader(
+          'Content-Disposition',
+          "attachment; filename*=UTF-8''" +
+            encodeURIComponent(info.name).replace(
+              /['()*]/g,
+              (c) => '%' + c.charCodeAt(0).toString(16),
+            ),
+        )
+        return res.end(bytes)
       }
       if (url.pathname === '/api/preview') {
         const id = idSchema.safeParse(url.searchParams.get('id'))
@@ -411,9 +438,11 @@ export function serve(root: string, baseDir: string) {
                 ? 16008000
                 : url.pathname === '/api/search'
                   ? 4096
-                  : creating || projects
-                    ? 85000
-                    : 256)
+                  : creating
+                    ? 4 * Math.ceil(attachmentLimit / 3) + 250000
+                    : projects
+                      ? 85000
+                      : 256)
           )
             return fail(413)
         }

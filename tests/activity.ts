@@ -91,6 +91,7 @@ test('real CLI in an isolated project handles dirty HEAD, duplicate submission, 
     action: 'add',
     request,
     head: false,
+    attachments: [{ name: 'Опис.md', data: Buffer.from('текст').toString('base64') }],
   })
   assert.equal(id, 'SOH-0001')
   await assert.rejects(
@@ -100,6 +101,8 @@ test('real CLI in an isolated project handles dirty HEAD, duplicate submission, 
   assert.deepEqual(state.detail?.sourceFiles, ['local'])
   assert.equal(state.detail?.request, request)
   assert.equal(state.detail?.origin, 'web')
+  assert.equal(state.detail?.attachments?.[0].name, 'Опис.md')
+  assert.ok(!JSON.stringify(state).includes(Buffer.from('текст').toString('base64')))
   assert.equal(state.detail?.agents.length, 3)
   assert.equal((await commits(repo))[0].subject, 'Initial')
   const d = join(workspace, 'tasks', id)

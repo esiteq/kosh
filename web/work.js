@@ -270,7 +270,7 @@ function renderLive() {
       esc(statusLabel(d.rollback ? 'ROLLED_BACK' : (d.hold ?? d.phase))) +
       '</em></div><div class="text">' +
       esc(demo ? tr('work.testing_three_agents_in_a_temporary') : d.request) +
-      tr('work.base_commit') +
+      fileLinks(d) + tr('work.base_commit') +
       d.base.slice(0, 8) +
       (d.commit ? ' → ' + d.commit.slice(0, 8) : '') +
       '</p>' +
@@ -426,6 +426,96 @@ async function poll() {
       nextPoll = setTimeout(poll, liveState?.busy ? 2500 : 10000)
   }
 }
+const pendingFiles=[]
+let loadingFiles=false
+const fileSize=n=>n<1048576?Math.ceil(n/1024)+tr('files.kib'):(n/1048576).toFixed(1)+tr('files.mib')
+function clearFiles(){
+  for(const item of pendingFiles)if(item.url)URL.revokeObjectURL(item.url)
+  pendingFiles.length=0
+  $('file-list').replaceChildren()
+}
+function renderFiles(){
+  $('file-list').replaceChildren()
+  for(const item of pendingFiles){
+    const row=document.createElement('div')
+    if(item.url){
+      const img=new Image()
+      img.src=item.url
+      img.alt=''
+      row.append(img)
+    }
+    const label=document.createElement('span')
+    label.textContent=item.file.name+' · '+fileSize(item.file.size)
+    const remove=document.createElement('button')
+    remove.type='button'
+    remove.className='ghost'
+    remove.textContent='×'
+    remove.setAttribute('aria-label',tr('files.remove')+item.file.name)
+    remove.onclick=()=>{
+      if(loadingFiles)return
+      pendingFiles.splice(pendingFiles.indexOf(item),1)
+      if(item.url)URL.revokeObjectURL(item.url)
+      $('form-error').textContent=''
+      renderFiles()
+    }
+    row.append(label,remove)
+    $('file-list').append(row)
+  }
+}
+function addFiles(files){
+  if(loadingFiles)return
+  let error=''
+  const limit=25*1024*1024
+  for(const file of files){
+    const ext='.'+file.name.split('.').pop().toLowerCase()
+    if(!$('task-files').accept.split(',').includes(ext)||file.name.length>180)error=tr('files.unsupported_format_or_filename')+file.name
+    else if(!file.size||file.size>limit)error=tr('files.empty_or_oversized_file')+file.name
+    else if(pendingFiles.length>=8||pendingFiles.reduce((s,x)=>s+x.file.size,file.size)>limit)error=tr('files.up_to_files_and_mib_per_task')
+    else pendingFiles.push({file,url:/^\.(png|jpe?g|webp)$/.test(ext)?URL.createObjectURL(file):null})
+  }
+  $('form-error').textContent=error
+  renderFiles()
+}
+$('pick-files').onclick=()=>$('task-files').click()
+$('task-files').onchange=e=>{addFiles(e.target.files);e.target.value=''}
+$('composer').addEventListener('paste',e=>{
+  if(!e.clipboardData?.files.length)return
+  e.preventDefault()
+  addFiles(e.clipboardData.files)
+})
+$('composer').ondragover=e=>{
+  if(!e.dataTransfer.types.includes('Files'))return
+  e.preventDefault()
+  $('file-zone').classList.add('over')
+}
+$('composer').ondragleave=e=>{if(!$('composer').contains(e.relatedTarget))$('file-zone').classList.remove('over')}
+$('composer').ondrop=e=>{
+  $('file-zone').classList.remove('over')
+  if(!e.dataTransfer.files.length)return
+  e.preventDefault()
+  addFiles(e.dataTransfer.files)
+}
+function fileLinks(t){
+  if(!t.attachments?.length)return ''
+  return '<div class="task-attachments">'+t.attachments.map((file,i)=>
+    '<button type="button" class="ghost" data-file-id="'+t.id+'" data-file-index="'+i+'">↓ '+esc(file.name)+' · '+fileSize(file.size)+'</button>').join('')+'</div>'
+}
+const downloadFile=(async e=>{
+  const button=e.target.closest('button[data-file-id]')
+  if(!button)return
+  const {fileId:id,fileIndex:index}=button.dataset
+  try{
+    const response=await fetch('/api/attachment?'+new URLSearchParams({id,index}),{headers:auth()})
+    if(!response.ok)throw Error()
+    const disposition=response.headers.get('Content-Disposition')||''
+    const link=document.createElement('a')
+    link.download=decodeURIComponent(disposition.split("''")[1]||'attachment')
+    link.href=URL.createObjectURL(await response.blob())
+    link.click()
+    setTimeout(()=>URL.revokeObjectURL(link.href),60000)
+  }catch{alert(tr('files.download_failed_check_your_acc'))}
+})
+document.addEventListener('click',e=>{if(e.target.closest('button[data-file-id]'))downloadFile(e)},true)
 $('new-task').onclick = async () => {
   await poll()
   $('caps').textContent =
@@ -459,6 +549,7 @@ async function submit(body) {
     roleFilter = ''
     if (body.action === 'add') {
       $('composer').close()
+      clearFiles()
       $('request').value = ''
       switchPage('work')
     }
@@ -479,13 +570,29 @@ async function submit(body) {
     sending = false
   }
 }
-$('create').onclick = () => {
+$('create').onclick = async () => {
   const request = $('request').value.trim()
   if (!request) {
     $('form-error').textContent = tr('work.describe_the_task')
     return
   }
-  submit({ action: 'add', request, head: false })
+  if (sending || loadingFiles) return
+  loadingFiles=true
+  $('pick-files').disabled=true
+  try {
+    const attachments=[]
+    for(const {file} of pendingFiles){
+      const data=await new Promise((resolve,reject)=>{
+        const reader=new FileReader()
+        reader.onload=()=>resolve(reader.result.split(',')[1])
+        reader.onerror=reader.onabort=()=>reject(Error(tr('files.could_not_read_the_file_select')))
+        reader.readAsDataURL(file)
+      })
+      attachments.push({name:file.name,data})
+    }
+    await submit({action:'add',request,head:false,attachments})
+  }catch(error){$('form-error').textContent=error.message}
+  finally{loadingFiles=false;$('pick-files').disabled=false}
 }
 function taskAction(task, body) {
   const b = task?.budget
@@ -727,7 +834,7 @@ function renderGrid() {
           )
           .join('')
         return `<article data-id="${t.id}"><div class="split"><strong>${t.id} · ${esc(statusLabel(status))}</strong><div class="buttons">${actions}<button data-log="${t.demo ? liveState.current : t.id}${tr('work.log_alt')}${t.origin === 'codex' ? tr('work.codex_chat') : ''}
- ${stageInfo(t)}<p>${esc(t.request)}</p>${active && t.reason ? '<p style="white-space:pre-wrap;overflow-wrap:anywhere">' + esc(taskMessage(t)) + '</p>' : ''}
+ ${stageInfo(t)}<p>${esc(t.request)}</p>${fileLinks(t)}${active && t.reason ? '<p style="white-space:pre-wrap;overflow-wrap:anywhere">' + esc(taskMessage(t)) + '</p>' : ''}
  ${reviewCard(t)}${taskDetails(t)}${tr('work.table_aria_label_agents')}${t.id}${tr('work.agent_start_stop_duration_current_status')}${rows || tr('work.agent_data_unavailable')}</tbody></table></article>`
       })
       .join('') || tr('work.no_tasks_found')

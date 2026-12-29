@@ -1,3 +1,4 @@
+import { uploads } from './attachments.ts'
 import { tr, publicMessage } from './i18n.ts'
 import { latest as fresh } from './source.ts'
 import { approved } from './references.ts'
@@ -390,6 +391,7 @@ export function activity(dir: string, running: boolean, summaryOnly = false) {
     rollback: t.rollback,
     id: t.id,
     origin: t.origin,
+    attachments: t.attachments,
     request: t.request,
     phase: t.phase,
     hold: t.hold,
@@ -525,6 +527,7 @@ export const commandSchema = z.discriminatedUnion('action', [
   }),
   z.strictObject({
     action: z.literal('add'),
+    attachments: uploads.optional(),
     request: z.string().trim().min(1).max(20000),
     head: z.boolean(),
   }),
@@ -592,8 +595,14 @@ export async function control(root: string, workspace: string, raw: unknown) {
     const r = await execute(
       root,
       process.execPath,
-      [...cli, 'add', '--web', ...(input.head ? ['--head'] : [])],
-      input.request,
+      [
+        ...cli,
+        'add',
+        '--web',
+        ...(input.attachments?.length ? ['--files'] : []),
+        ...(input.head ? ['--head'] : []),
+      ],
+      input.attachments?.length ? JSON.stringify(input) : input.request,
     )
     if (r.code)
       throw Error(

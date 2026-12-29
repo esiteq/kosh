@@ -8,9 +8,11 @@ const nodeBin = dirname(process.execPath)
 export function policy(
   write: boolean,
   repo = join(homedir(), 'projects', 'shelter-of-hope'),
+  attachments?: string,
 ) {
   const access = write ? 'write' : 'read'
   const fs = [
+    ...(attachments ? [JSON.stringify(attachments) + '="read"'] : []),
     '":minimal"="read"',
     JSON.stringify(windows ? tools : '/opt/kosh') + '="read"',
     JSON.stringify(windows ? nodeBin : dirname(nodeBin)) + '="read"',

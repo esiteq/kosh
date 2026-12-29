@@ -1,5 +1,6 @@
 # KOSH changelog
 
+- Paste screenshots, drop files or select up to 8 task attachments totalling 25 MiB. Agents get read-only access. Download originals from task history.
 - 2026-12-28 · Task cards show the active agent, elapsed stage time, last activity and test progress. Task buttons show pending requests.
 - 2026-12-28 · Installable mobile dashboard and Web Push for completion, pauses, failures and input requests.
 - 2026-12-28 · Optional Shelter of Hope previews and approval-triggered publication with site checks and recovery.

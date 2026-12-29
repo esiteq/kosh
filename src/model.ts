@@ -1,3 +1,4 @@
+import { attachment } from './attachments.ts'
 import { tr } from './i18n.ts'
 import { z } from 'zod'
 export const idSchema = z.string().regex(/^SOH-\d{4,}$/)
@@ -35,6 +36,7 @@ export const taskSchema = z.strictObject({
     })
     .optional(),
   origin: z.enum(['codex', 'web', 'cli']).optional(),
+  attachments: z.array(attachment).max(8).optional(),
   request: z.string().trim().min(1).max(20000),
   base: z.string().regex(/^[a-f0-9]{40}$/),
   phase: z.enum(phases),

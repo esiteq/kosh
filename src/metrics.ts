@@ -239,6 +239,7 @@ export function history(base: string) {
         budget: t.budget,
         id,
         origin: t.origin,
+        attachments: t.attachments,
         request: t.request,
         rollback: t.rollback,
         status: t.rollback ? 'ROLLED_BACK' : (t.hold ?? t.phase),

@@ -1215,3 +1215,14 @@ button[aria-busy=true]::after,.stage-now::before{content:"";display:inline-block
 .stage-now{color:#69e0bd;overflow-wrap:anywhere}
 @keyframes koshspin{to{transform:rotate(360deg)}}
 @media(prefers-reduced-motion:reduce){.stage-now::before,button[aria-busy=true]::after{animation:none}}
+#file-zone {display:grid;gap:8px;padding:12px;border:1px dashed #506781;border-radius:12px;margin:12px 0}
+#file-zone.over {background:#143932;border-color:#69e0bd}
+#pick-files {justify-self:start}
+#file-list > div {display:flex;align-items:center;gap:10px;padding-block:4px}
+#file-list img {width:58px;height:48px;object-fit:contain;border-radius:6px}
+#file-list span {flex:1;overflow-wrap:anywhere}
+#file-list button {font-size:20px;min-width:40px;padding:6px}
+.task-attachments {display:flex;flex-wrap:wrap;gap:8px;margin-block:10px}
+.task-attachments button {white-space:normal;overflow-wrap:anywhere;text-align:left;max-width:100%}
+#file-zone small {letter-spacing:normal;font-weight:400;line-height:1.4;font-size:13px;color:#c1cfe0}
+#composer #request {max-height:24dvh}
