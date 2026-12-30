@@ -1,6 +1,6 @@
 [English](README.md) · **Українська**
 
-<p align="center"><img src="web/kosh.png" width="136" alt="Кошиць, кіт-диригент"></p>
+<p align="center"><img src="assets/kosh-logo.png" width="320" alt="Кіт Кошиць у смокінгу з диригентською паличкою в лапі"></p>
 
 # KOSH · Кошиць
 

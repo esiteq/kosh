@@ -1,6 +1,6 @@
 **English** · [Українська](README.uk.md)
 
-<p align="center"><img src="web/kosh.png" width="136" alt="Kosh the cat conductor"></p>
+<p align="center"><img src="assets/kosh-logo.png" width="320" alt="Kosh the cat in a tuxedo holding a conductor’s baton"></p>
 
 # KOSH
 

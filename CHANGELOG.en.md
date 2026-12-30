@@ -1,5 +1,6 @@
 # KOSH changelog
 
+- Both READMEs now display the full KOSH logo with the tuxedo-clad cat holding a baton.
 - Automatically resume tasks after Codex quota resets. Toggle per project. Manual pauses, requests for input and task spending caps remain in effect.
 - Paste screenshots, drop files or select up to 8 task attachments totalling 25 MiB. Agents get read-only access. Download originals from task history.
 - 2026-12-28 · Task cards show the active agent, elapsed stage time, last activity and test progress. Task buttons show pending requests.
